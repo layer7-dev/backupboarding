@@ -17,8 +17,11 @@ export function erzeugeKuerzel(firma) {
         .normalize('NFD').replace(/[̀-ͯ]/g, '');
     const woerter = text.split(/[^A-Z0-9]+/).filter((w) => w && !RECHTSFORMEN.has(w));
     if (woerter.length === 0) return '';
-    const kuerzel = woerter.length === 1 ? woerter[0].slice(0, 3) : woerter.map((w) => w[0]).join('');
-    return kuerzel.slice(0, 10);
+    if (woerter.length === 1) return woerter[0].slice(0, 4);
+    let kuerzel = woerter.map((w) => w[0]).join('');
+    // Zwei Wörter: auf 3 Zeichen auffüllen (nächster Buchstabe des letzten, sonst des ersten Worts)
+    if (kuerzel.length === 2) kuerzel += woerter[1][1] || woerter[0][1] || '';
+    return kuerzel.slice(0, 4);
 }
 
 export default class extends Controller {

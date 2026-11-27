@@ -21,8 +21,8 @@ final class OnboardingDaten
 
     #[Assert\NotBlank(message: 'Bitte ein Kürzel angeben.')]
     #[Assert\Regex(
-        pattern: '/^[A-Z0-9]{2,10}$/',
-        message: 'Nur Grossbuchstaben A–Z und Ziffern, 2 bis 10 Zeichen (keine Umlaute, Leer- oder Sonderzeichen).',
+        pattern: '/^[A-Z0-9]{3,4}$/',
+        message: 'Kürzel laut Kundendoku (Tanss): 3 bis 4 Zeichen, nur Grossbuchstaben A–Z und Ziffern.',
     )]
     public ?string $kuerzel = null;
 

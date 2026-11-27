@@ -39,9 +39,9 @@ final class OnboardingType extends AbstractType
             ])
             ->add('kuerzel', TextType::class, [
                 'label' => 'Kürzel',
-                'help' => 'Wird automatisch aus der Firma erzeugt und kann angepasst werden. Grossbuchstaben und Ziffern, 2–10 Zeichen. Box-Name: STBX-KÜRZEL-BOXNUMMER.',
+                'help' => 'Kürzel aus der Kundendoku (Tanss) übernehmen, 3–4 Zeichen (wie in den Gerätenamen, z. B. PDH-SRV-DC01). Der Vorschlag aus dem Firmennamen ist nur eine Hilfe. Box-Name: STBX-KÜRZEL-BOXNUMMER.',
                 'attr' => [
-                    'maxlength' => 10, 'autocomplete' => 'off', 'class' => 'uppercase',
+                    'maxlength' => 4, 'minlength' => 3, 'autocomplete' => 'off', 'class' => 'uppercase',
                     'data-kuerzel-target' => 'kuerzel', 'data-action' => 'input->kuerzel#kuerzelGeaendert',
                 ],
             ])

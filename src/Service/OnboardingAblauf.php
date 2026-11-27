@@ -7,14 +7,16 @@ use App\Hetzner\BoxProtokoll;
 use App\Hetzner\HetznerException;
 use App\Hetzner\PasswortGenerator;
 use App\Hetzner\StorageBoxClient;
+use App\Vbr\VbrException;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientException;
 
 /**
  * Die Schritte beim Anlegen eines Veeam-Backups.
  *
- * Echt umgesetzt: Hetzner (Vorabprüfung des Namens und Anlegen der Storage Box).
- * Cloud Connect, VSPC und Pulse laufen als Demo: sie melden Erfolg, ohne etwas anzulegen.
+ * Echt umgesetzt: Hetzner (Vorabprüfung des Namens und Anlegen der Storage Box) und VBR
+ * (Credential + SMB-Repository; mit VBR_SCHREIBEN=0 nur als Probe, siehe VbrEinbindung).
+ * VSPC und Pulse laufen als Demo: sie melden Erfolg, ohne etwas anzulegen.
  *
  * Der Fortschritt liegt in der Session (ohne Passwörter), damit ein Schritt nie doppelt läuft.
  */
@@ -36,6 +38,7 @@ final class OnboardingAblauf
         private readonly PasswortGenerator $passwortGenerator,
         private readonly BoxProtokoll $protokoll,
         private readonly KundenBackup $kundenBackup,
+        private readonly VbrEinbindung $vbr,
     ) {
     }
 
@@ -47,8 +50,8 @@ final class OnboardingAblauf
 
         return [
             'vorabpruefung' => "Vorabprüfung: existiert das Kürzel <strong>$k</strong> schon in VSPC, Cloud Connect, Pulse oder bei Hetzner?",
-            'hetzner' => 'Hetzner: Storage Box <strong>'.$praefix.'-‹Nr.›</strong> ('.htmlspecialchars($boxLabel).') anlegen, Passwort erzeugen, SMB aktivieren',
-            'cloudconnect' => 'Box als Repository in Cloud Connect einbinden',
+            'hetzner' => 'Hetzner: Storage Box <strong>'.$praefix.'-‹Nr.›</strong> ('.htmlspecialchars($boxLabel).') anlegen, Passwort erzeugen, SMB aktivieren, Zugang als Credential in VBR hinterlegen',
+            'cloudconnect' => 'Box als SMB-Repository in VBR einbinden',
             'vspc_company' => 'Company in der VSPC anlegen',
             'vspc_tenant' => 'Tenant über die VSPC anlegen',
             'pulse' => 'Pulse: Company anlegen und mappen, Key erstellen und zuweisen',
@@ -85,8 +88,14 @@ final class OnboardingAblauf
             return $gespeichert[$schritt] + ['wiederholt' => true];
         }
 
-        // Eine einmal angelegte Box nie ein zweites Mal anlegen, auch wenn danach etwas schiefging
+        // Eine einmal angelegte Box nie ein zweites Mal anlegen, auch wenn danach etwas schiefging.
+        // Fehlte nur das VBR-Credential: ein inzwischen von Hand angelegtes, markiertes übernehmen.
         if ('hetzner' === $schritt && isset($gespeichert['hetzner']['id'])) {
+            if (!empty($gespeichert['hetzner']['vbr_credential_offen'])) {
+                $gespeichert['hetzner'] = $this->uebernimmCredential($gespeichert['hetzner']);
+                $session->set($this->statusKey($kundennr), ['kuerzel' => $daten->kuerzel, 'schritte' => $gespeichert]);
+            }
+
             return $gespeichert['hetzner'];
         }
 
@@ -103,6 +112,13 @@ final class OnboardingAblauf
         $ergebnis = match ($schritt) {
             'vorabpruefung' => $this->vorabpruefung($daten),
             'hetzner' => $this->legeStorageBoxAn($kundennr, $daten),
+            'cloudconnect' => $this->vbr->legeRepositoryAn(
+                (int) $gespeichert['hetzner']['id'],
+                (string) $gespeichert['hetzner']['box'],
+                (string) $gespeichert['hetzner']['server'],
+                $gespeichert['hetzner']['vbr_credential'] ?? null,
+                $kundennr,
+            ),
             'zugangsdaten' => ['zustand' => 'erledigt', 'info' => 'Zugangsdaten angezeigt und in Boxen.txt protokolliert'],
             default => ['zustand' => 'erledigt', 'demo' => true, 'info' => 'Es wurde nichts angelegt'],
         };
@@ -138,7 +154,17 @@ final class OnboardingAblauf
             return ['zustand' => 'fehler', 'meldung' => sprintf('Bei Hetzner gibt es schon eine Box zum Kürzel %s: %s', $daten->kuerzel, implode(', ', $vorhanden))];
         }
 
-        return ['zustand' => 'erledigt', 'info' => 'Hetzner geprüft: frei · VSPC, Cloud Connect, Pulse: Demo'];
+        // VBR nur lesend prüfen; ist VBR nicht erreichbar, lieber abbrechen als blind weitermachen
+        try {
+            $konflikte = $this->vbr->konflikte($praefix);
+        } catch (VbrException|HttpClientException $e) {
+            return ['zustand' => 'fehler', 'meldung' => 'VBR konnte nicht geprüft werden: '.$e->getMessage()];
+        }
+        if ([] !== $konflikte) {
+            return ['zustand' => 'fehler', 'meldung' => sprintf('In VBR gibt es schon Einträge zum Kürzel %s: %s', $daten->kuerzel, implode(', ', $konflikte))];
+        }
+
+        return ['zustand' => 'erledigt', 'info' => 'Hetzner und VBR geprüft: frei · VSPC, Pulse: Demo'];
     }
 
     private function legeStorageBoxAn(string $kundennr, OnboardingDaten $daten): array
@@ -181,6 +207,36 @@ final class OnboardingAblauf
             $ergebnis['warnung'] = $e->getMessage().' Zugangsdaten bitte von dieser Seite übernehmen.';
         }
 
+        // Das Passwort ist nur jetzt bekannt, darum das VBR-Credential gleich hier anlegen
+        if ('erledigt' === $ergebnis['zustand']) {
+            $credential = $this->vbr->legeCredentialAn($box, $passwort, $kundennr);
+            if ('fehler' === $credential['zustand']) {
+                $ergebnis['zustand'] = 'fehler';
+                $ergebnis['meldung'] = $credential['meldung'];
+                $ergebnis['vbr_credential_offen'] = true;
+            } elseif (isset($credential['id'])) {
+                $ergebnis['vbr_credential'] = $credential['id'];
+            } else {
+                $ergebnis += array_intersect_key($credential, ['probe' => true, 'hinweis' => true]);
+            }
+        }
+
         return $ergebnis;
+    }
+
+    /** Übernimmt ein von Hand angelegtes, markiertes Credential, nachdem das automatische Anlegen scheiterte */
+    private function uebernimmCredential(array $hetzner): array
+    {
+        try {
+            $id = $this->vbr->findeCredential(['id' => $hetzner['id'], 'username' => $hetzner['benutzer']]);
+        } catch (VbrException|HetznerException|HttpClientException $e) {
+            return ['meldung' => 'VBR: '.$e->getMessage()] + $hetzner;
+        }
+        if (null === $id) {
+            return $hetzner;
+        }
+        unset($hetzner['vbr_credential_offen'], $hetzner['meldung']);
+
+        return ['zustand' => 'erledigt', 'vbr_credential' => $id] + $hetzner;
     }
 }

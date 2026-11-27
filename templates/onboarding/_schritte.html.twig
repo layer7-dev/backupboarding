@@ -6,15 +6,16 @@
         <li data-ablauf-target="schritt" data-schritt="{{ id }}">
             {{- text|raw -}}&nbsp;<span class="step-status" data-rolle="status">
                 {%- if s.zustand == 'erledigt' -%}
-                    <span class="step-state step-done" title="erledigt" aria-label="erledigt">✓</span>{% if s.demo ?? false %}<span class="step-state step-demo">Demo</span>{% endif %}
+                    <span class="step-state step-done" title="erledigt" aria-label="erledigt">✓</span>{% if s.demo ?? false %}<span class="step-state step-demo">Demo</span>{% endif %}{% if s.probe ?? false %}<span class="step-state step-probe" title="Nichts gesendet – VBR_SCHREIBEN=0">Probe</span>{% endif %}
                 {%- elseif s.zustand == 'fehler' -%}
                     <span class="step-state step-error">Fehler</span>
                 {%- else -%}
                     <span class="step-state">offen</span>
                 {%- endif -%}
             </span>
-            {# Unter dem Schritt steht nur bei einem Fehler etwas #}
-            <div class="step-info step-info-error" data-rolle="info"{{ s.zustand == 'fehler' ? '' : ' hidden' }}>{{ s.zustand == 'fehler' ? s.meldung : '' }}</div>
+            {# Unter dem Schritt steht eine Fehlermeldung oder ein Hinweis (z. B. was die Probe gesendet hätte) #}
+            {% set unten = s.zustand == 'fehler' ? s.meldung : (s.zustand == 'erledigt' ? s.hinweis ?? '' : '') %}
+            <div class="step-info {{ s.zustand == 'fehler' ? 'step-info-error' : 'step-hinweis' }}" data-rolle="info"{{ unten ? '' : ' hidden' }}>{{ unten }}</div>
         </li>
     {% endfor %}
 </ol>

@@ -49,7 +49,7 @@ export default class extends Controller {
         }
     }
 
-    zeige(li, { zustand, demo, meldung }) {
+    zeige(li, { zustand, demo, probe, meldung, hinweis }) {
         const status = li.querySelector('[data-rolle="status"]');
         const infoEl = li.querySelector('[data-rolle="info"]');
         const badge = (klasse, text, titel) => {
@@ -64,15 +64,22 @@ export default class extends Controller {
         if (zustand === 'laeuft') {
             status.replaceChildren(badge('step-running', 'läuft …'));
         } else if (zustand === 'erledigt') {
-            status.replaceChildren(badge('step-done', '✓', 'erledigt'), ...(demo ? [badge('step-demo', 'Demo')] : []));
+            status.replaceChildren(
+                badge('step-done', '✓', 'erledigt'),
+                ...(demo ? [badge('step-demo', 'Demo')] : []),
+                ...(probe ? [badge('step-probe', 'Probe', 'Nichts gesendet – VBR_SCHREIBEN=0')] : []),
+            );
         } else if (zustand === 'fehler') {
             status.replaceChildren(badge('step-error', 'Fehler'));
         }
 
-        // Unter dem Schritt steht nur bei einem Fehler eine Meldung
+        // Unter dem Schritt steht eine Fehlermeldung oder ein Hinweis (z. B. was die Probe gesendet hätte)
         const fehler = zustand === 'fehler';
-        infoEl.textContent = fehler ? (meldung || 'Unbekannter Fehler') : '';
-        infoEl.hidden = !fehler;
+        const text = fehler ? (meldung || 'Unbekannter Fehler') : (zustand === 'erledigt' ? hinweis || '' : '');
+        infoEl.textContent = text;
+        infoEl.hidden = !text;
+        infoEl.classList.toggle('step-info-error', fehler);
+        infoEl.classList.toggle('step-hinweis', !fehler && !!text);
     }
 
     zeigeZugang(daten) {

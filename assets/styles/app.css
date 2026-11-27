@@ -203,6 +203,8 @@ details.ref summary { cursor: pointer; color: var(--muted); font-size: 14px; }
 
 /* Fortschritt beim Anlegen */
 .step-demo { color: var(--muted); font-style: italic; }
+.step-probe { color: var(--warn); border-color: var(--warn); font-style: italic; }
+.step-hinweis { color: var(--muted); }
 .step-running { color: var(--warn); border-color: var(--warn); }
 .steps li.is-running { font-weight: 600; }
 .flash-ok { color: var(--ok); border: 1px solid var(--ok-border); background: var(--ok-bg); }

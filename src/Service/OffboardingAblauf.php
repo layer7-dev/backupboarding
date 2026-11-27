@@ -11,8 +11,9 @@ use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientExcep
 /**
  * Die Schritte beim Offboarding – umgekehrte Reihenfolge wie beim Anlegen.
  *
- * Echt umgesetzt: Löschen der Hetzner Storage Box und die Abschlussprüfung.
- * Pulse, VSPC und Cloud Connect laufen als Demo.
+ * Echt umgesetzt: Entfernen aus VBR (nur von dieser App angelegte Objekte; mit VBR_SCHREIBEN=0
+ * nur als Probe, siehe VbrEinbindung), Löschen der Hetzner Storage Box und die Abschlussprüfung.
+ * Pulse und VSPC laufen als Demo.
  *
  * Gelöscht wird nur, wenn vorher der Box-Name bestätigt wurde (Freigabe in der Session)
  * und die Box per Label zu diesem Kunden gehört.
@@ -35,6 +36,7 @@ final class OffboardingAblauf
     public function __construct(
         private readonly StorageBoxClient $storageBoxen,
         private readonly BoxProtokoll $protokoll,
+        private readonly VbrEinbindung $vbr,
     ) {
     }
 
@@ -65,7 +67,7 @@ final class OffboardingAblauf
             'pulse' => 'Pulse: Key entziehen und Company entfernen',
             'vspc_tenant' => 'Tenant in der VSPC löschen',
             'vspc_company' => 'Company in der VSPC löschen',
-            'cloudconnect' => "Repository <strong>$name</strong> aus Cloud Connect entfernen",
+            'cloudconnect' => "Repository <strong>$name</strong> und sein Credential aus VBR entfernen (nur wenn von dieser App angelegt)",
             'hetzner' => "Hetzner: Storage Box <strong>$name</strong> endgültig löschen",
             'abschluss' => 'Abschlussprüfung: Box bei Hetzner nicht mehr vorhanden',
         ];
@@ -105,6 +107,7 @@ final class OffboardingAblauf
         }
 
         $ergebnis = match ($schritt) {
+            'cloudconnect' => $this->vbr->entferne((int) $freigabe['id'], $kundennr),
             'hetzner' => $this->loescheBox($freigabe, $kundennr, $firma),
             'abschluss' => $this->pruefeGeloescht($freigabe),
             default => ['zustand' => 'erledigt', 'demo' => true, 'info' => 'Es wurde nichts entfernt'],

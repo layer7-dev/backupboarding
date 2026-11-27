@@ -63,6 +63,19 @@ final class StorageBoxClient
         return $this->lies($this->client->request('PUT', 'storage_boxes/'.$id, ['json' => ['name' => $name]]))['storage_box'];
     }
 
+    /**
+     * Ergänzt Labels einer Storage Box. Hetzner ersetzt beim PUT alle Labels,
+     * darum werden die bestehenden vorher gelesen und mitgeschickt.
+     */
+    public function ergaenzeLabels(int $id, array $labels): array
+    {
+        $box = $this->hole($id) ?? throw new HetznerException(sprintf('Box %d nicht gefunden', $id));
+
+        return $this->lies($this->client->request('PUT', 'storage_boxes/'.$id, ['json' => [
+            'labels' => (object) ($labels + ($box['labels'] ?? [])),
+        ]]))['storage_box'];
+    }
+
     /** Sucht eine Storage Box über ihren exakten Namen (nur lesend) */
     public function findeNachName(string $name): ?array
     {

@@ -35,6 +35,16 @@ final class KundenBackup
         ];
     }
 
+    /** Label-Schlüssel, unter denen die IDs der VBR-Objekte an der Box stehen */
+    public const LABEL_VBR_CREDENTIAL = 'vbr_credential';
+    public const LABEL_VBR_REPOSITORY = 'vbr_repository';
+
+    /** Merkt sich an der Box die ID eines in VBR angelegten Objekts */
+    public function merkeVbrId(int $boxId, string $label, string $vbrId): void
+    {
+        $this->storageBoxen->ergaenzeLabels($boxId, [$label => self::labelWert($vbrId)]);
+    }
+
     /** Die Backup-Box des Kunden (aufbereitet für die Anzeige) oder null */
     public function finde(string $kundennr): ?array
     {

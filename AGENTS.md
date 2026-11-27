@@ -1,5 +1,8 @@
 # AGENTS.md
 
+> **Projektübergabe:** Fachliche Beschreibung, Schutzregeln, API-Eigenheiten und das Vorgehen zur
+> Integration in Compass stehen in [`docs/COMPASS-INTEGRATION.md`](docs/COMPASS-INTEGRATION.md) – zuerst lesen.
+
 This is a Symfony project. Check `composer.json` for the exact Symfony/PHP version
 in use, and read `symfony.lock` to see which recipes ran. Don't assume Doctrine,
 Twig, API Platform, Messenger, or Lock are installed unless one of those says so.

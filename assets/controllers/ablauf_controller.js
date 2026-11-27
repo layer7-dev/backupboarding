@@ -87,6 +87,10 @@ export default class extends Controller {
             const el = this.zugangTarget.querySelector(`[data-feld="${feld}"]`);
             if (el) el.textContent = wert;
         }
+        // Abschnitte (z. B. VSPC-Zugang) erst zeigen, wenn eines ihrer Felder gefüllt ist
+        for (const gruppe of this.zugangTarget.querySelectorAll('[data-gruppe]')) {
+            gruppe.hidden = ![...gruppe.querySelectorAll('[data-feld]')].some((el) => el.textContent !== '');
+        }
         this.zugangTarget.hidden = false;
     }
 

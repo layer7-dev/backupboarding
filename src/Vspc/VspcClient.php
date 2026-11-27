@@ -96,6 +96,40 @@ final class VspcClient
         return array_values(array_unique($konflikte));
     }
 
+    /** Die eine Cloud-Connect-Site (veeam.l7cloud.io); bei mehreren lieber abbrechen als raten */
+    public function site(): array
+    {
+        $sites = $this->alle('infrastructure/sites');
+        if (1 !== count($sites)) {
+            throw new VspcException(sprintf('VSPC: %d Sites gefunden, erwartet genau eine.', count($sites)));
+        }
+
+        return $sites[0];
+    }
+
+    /** UID des Abo-Plans "Default subscription plan" */
+    public function standardAboPlan(): string
+    {
+        foreach ($this->alle('subscriptionPlans') as $plan) {
+            if ('Default subscription plan' === $plan['name']) {
+                return $plan['instanceUid'];
+            }
+        }
+        throw new VspcException('VSPC: Abo-Plan „Default subscription plan“ nicht gefunden.');
+    }
+
+    /** Kennt die VSPC das Repository schon? (Sie übernimmt neue VBR-Repos erst nach einer Weile) */
+    public function kenntRepository(string $backupServerUid, string $repositoryUid): bool
+    {
+        foreach ($this->alle('infrastructure/backupServers/'.rawurlencode($backupServerUid).'/repositories') as $r) {
+            if ($r['instanceUid'] === $repositoryUid) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** Alle Einträge einer Liste, folgt der Paginierung (limit/offset) */
     private function alle(string $pfad): array
     {

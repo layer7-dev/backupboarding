@@ -24,6 +24,13 @@ framework:
                 headers:
                     Accept: 'application/json'
                 timeout: 10
+            # VSPC schreibend (Company/Tenant anlegen und entfernen) – nur über VspcSchreiber, siehe VSPC_SCHREIBEN
+            vspc_schreiben.client:
+                base_uri: '%env(VSPC_API_URL)%'
+                auth_bearer: '%env(VSPC_API_TOKEN_SCHREIBEN)%'
+                headers:
+                    Accept: 'application/json'
+                timeout: 60
             # Veeam Backup & Replication REST API – Anmeldung über VbrClient (OAuth2, Benutzer/Passwort)
             # Selbstsigniertes Zertifikat ohne Hostnamen: Kette und Hostname werden nicht geprüft,
             # stattdessen muss der öffentliche Schlüssel exakt VBR_CERT_PIN entsprechen (sonst Abbruch).

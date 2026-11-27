@@ -18,7 +18,8 @@ use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientExcep
  *
  * Echt umgesetzt: Hetzner (Vorabprüfung des Namens und Anlegen der Storage Box) und VBR
  * (Credential + SMB-Repository; mit VBR_SCHREIBEN=0 nur als Probe, siehe VbrEinbindung).
- * VSPC und Pulse laufen als Demo: sie melden Erfolg, ohne etwas anzulegen.
+ * VSPC: Company, Tenant und Backup-Ressource (mit VSPC_SCHREIBEN=0 nur als Probe, siehe VspcEinbindung).
+ * Pulse läuft als Demo: meldet Erfolg, ohne etwas anzulegen.
  *
  * Der Fortschritt liegt in der Session (ohne Passwörter), damit ein Schritt nie doppelt läuft.
  */
@@ -42,6 +43,7 @@ final class OnboardingAblauf
         private readonly KundenBackup $kundenBackup,
         private readonly VbrEinbindung $vbr,
         private readonly VspcClient $vspc,
+        private readonly VspcEinbindung $vspcEinbindung,
     ) {
     }
 
@@ -55,8 +57,8 @@ final class OnboardingAblauf
             'vorabpruefung' => "Vorabprüfung: existiert das Kürzel <strong>$k</strong> schon in VSPC, Cloud Connect, Pulse oder bei Hetzner?",
             'hetzner' => 'Hetzner: Storage Box <strong>'.$praefix.'-‹Nr.›</strong> ('.htmlspecialchars($boxLabel).') anlegen, Passwort erzeugen, SMB aktivieren, Zugang als Credential in VBR hinterlegen',
             'cloudconnect' => 'Box als SMB-Repository in VBR einbinden',
-            'vspc_company' => 'Company in der VSPC anlegen',
-            'vspc_tenant' => 'Tenant über die VSPC anlegen',
+            'vspc_company' => 'VSPC: Company und Cloud-Connect-Tenant anlegen (Login <strong>'.htmlspecialchars(VspcEinbindung::login($daten)).'</strong>, gleiches Passwort)',
+            'vspc_tenant' => 'VSPC: Box dem Tenant als Backup-Ressource zuweisen (Kontingent = Box-Grösse)',
             'pulse' => 'Pulse: Company anlegen und mappen, Key erstellen und zuweisen',
             'zugangsdaten' => 'Zugangsdaten am Bildschirm anzeigen (für KeePass)',
         ];
@@ -121,6 +123,11 @@ final class OnboardingAblauf
                 (string) $gespeichert['hetzner']['server'],
                 $gespeichert['hetzner']['vbr_credential'] ?? null,
                 $kundennr,
+            ),
+            'vspc_company' => $this->vspcEinbindung->legeCompanyUndTenantAn($gespeichert['hetzner'], $kundennr, $daten, $this->passwortGenerator->erzeuge()),
+            'vspc_tenant' => $this->vspcEinbindung->weiseBackupRessourceZu(
+                $gespeichert['hetzner'] + ['vbr_repository' => $gespeichert['cloudconnect']['id'] ?? null],
+                $gespeichert['vspc_company'],
             ),
             'zugangsdaten' => ['zustand' => 'erledigt', 'info' => 'Zugangsdaten angezeigt und in Boxen.txt protokolliert'],
             default => ['zustand' => 'erledigt', 'demo' => true, 'info' => 'Es wurde nichts angelegt'],

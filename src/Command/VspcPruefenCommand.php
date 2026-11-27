@@ -3,6 +3,7 @@
 namespace App\Command;
 
 use App\Vspc\VspcClient;
+use App\Vspc\VspcSchreiber;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -16,7 +17,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 #[AsCommand(name: 'app:vspc:pruefen', description: 'VSPC-Vorabprüfung für Kürzel und Firma (nur lesend)')]
 final class VspcPruefenCommand extends Command
 {
-    public function __construct(private readonly VspcClient $vspc)
+    public function __construct(private readonly VspcClient $vspc, private readonly VspcSchreiber $schreiber)
     {
         parent::__construct();
     }
@@ -32,6 +33,11 @@ final class VspcPruefenCommand extends Command
         $io = new SymfonyStyle($input, $output);
         $kuerzel = $input->getArgument('kuerzel');
         $firma = $input->getArgument('firma');
+
+        $site = $this->vspc->site();
+        $io->writeln(sprintf('Site: %s (%s) · Abo-Plan „Default“: %s · Schreiben: %s',
+            $site['siteName'], $site['siteUid'], $this->vspc->standardAboPlan(),
+            $this->schreiber->darfSchreiben() ? 'EIN (VSPC_SCHREIBEN=1)' : 'aus (Probe)'));
 
         $konflikte = $this->vspc->konflikte($kuerzel, $firma);
         if ([] === $konflikte) {

@@ -13,7 +13,8 @@ use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientExcep
  *
  * Echt umgesetzt: Entfernen aus VBR (nur von dieser App angelegte Objekte; mit VBR_SCHREIBEN=0
  * nur als Probe, siehe VbrEinbindung), Löschen der Hetzner Storage Box und die Abschlussprüfung.
- * Pulse und VSPC laufen als Demo.
+ * VSPC: Tenant und Company entfernen (nur von dieser App angelegte; mit VSPC_SCHREIBEN=0 als Probe).
+ * Pulse läuft als Demo.
  *
  * Gelöscht wird nur, wenn vorher der Box-Name bestätigt wurde (Freigabe in der Session)
  * und die Box per Label zu diesem Kunden gehört.
@@ -37,6 +38,7 @@ final class OffboardingAblauf
         private readonly StorageBoxClient $storageBoxen,
         private readonly BoxProtokoll $protokoll,
         private readonly VbrEinbindung $vbr,
+        private readonly VspcEinbindung $vspc,
     ) {
     }
 
@@ -65,8 +67,8 @@ final class OffboardingAblauf
 
         return [
             'pulse' => 'Pulse: Key entziehen und Company entfernen',
-            'vspc_tenant' => 'Tenant in der VSPC löschen',
-            'vspc_company' => 'Company in der VSPC löschen',
+            'vspc_tenant' => 'Cloud-Connect-Tenant in der VSPC entfernen (nur wenn von dieser App angelegt; Backup-Dateien bleiben bis zum Löschen der Box)',
+            'vspc_company' => 'Company in der VSPC entfernen (nur wenn von dieser App angelegt und ohne Tenant)',
             'cloudconnect' => "Repository <strong>$name</strong> und sein Credential aus VBR entfernen (nur wenn von dieser App angelegt)",
             'hetzner' => "Hetzner: Storage Box <strong>$name</strong> endgültig löschen",
             'abschluss' => 'Abschlussprüfung: Box bei Hetzner nicht mehr vorhanden',
@@ -107,6 +109,8 @@ final class OffboardingAblauf
         }
 
         $ergebnis = match ($schritt) {
+            'vspc_tenant' => $this->vspc->entferneTenant((int) $freigabe['id'], $kundennr),
+            'vspc_company' => $this->vspc->entferneCompany((int) $freigabe['id'], $kundennr),
             'cloudconnect' => $this->vbr->entferne((int) $freigabe['id'], $kundennr),
             'hetzner' => $this->loescheBox($freigabe, $kundennr, $firma),
             'abschluss' => $this->pruefeGeloescht($freigabe),

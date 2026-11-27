@@ -52,6 +52,17 @@ final class Kunden
                 'verantwortlich' => null,
                 'meta' => self::META,
             ],
+            '11439' => [
+                'name' => 'Testfirma Pulse GmbH',
+                'status' => 'Aktiv',
+                'kundennr' => '11439',
+                'land' => 'DE',
+                'standort' => 'Lörrach (HQ)',
+                'provider' => 'Provider offen',
+                'sprache' => 'Deutsch',
+                'verantwortlich' => null,
+                'meta' => self::META,
+            ],
         ];
     }
 

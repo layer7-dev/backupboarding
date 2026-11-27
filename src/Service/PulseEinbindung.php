@@ -177,16 +177,17 @@ final class PulseEinbindung
             $labels = $box['labels'];
             $lizenzUid = $labels[KundenBackup::LABEL_PULSE_LIZENZ] ?? null;
             $companyUid = $labels[KundenBackup::LABEL_VSPC_COMPANY] ?? null;
-            $tenantHinweis = $this->tenantHinweis($labels[KundenBackup::LABEL_PULSE_TENANT] ?? null);
+            // Die Pulse-Company lässt sich nicht löschen: Name für den Bereich "Noch von Hand zu erledigen"
+            $nacharbeit = $this->nacharbeit($labels[KundenBackup::LABEL_PULSE_TENANT] ?? null);
 
             if (null === $lizenzUid) {
-                return ['zustand' => 'erledigt', 'pulse_hinweis' => $tenantHinweis, 'hinweis' => 'Box hat keine von dieser App angelegte Pulse-Lizenz – in Pulse wurde nichts entfernt. Eine von Hand angelegte Lizenz bitte von Hand entziehen.'.$tenantHinweis];
+                return ['zustand' => 'erledigt', 'hinweis' => 'Box hat keine von dieser App angelegte Pulse-Lizenz – in Pulse wurde nichts entfernt. Eine von Hand angelegte Lizenz bitte von Hand entziehen.'] + $nacharbeit;
             }
             $lizenz = $this->schreiber->lizenz($lizenzUid);
             $this->schreiber->pruefeLizenzLoeschbar($lizenz, $lizenzUid, $companyUid);
 
             if (!$this->schreiber->darfPulseSchreiben()) {
-                return ['zustand' => 'erledigt', 'probe' => true, 'pulse_hinweis' => $tenantHinweis, 'hinweis' => sprintf('Probe – würde in Pulse die Lizenz „%s“ entziehen und löschen.%s', $lizenz['description'], $tenantHinweis)];
+                return ['zustand' => 'erledigt', 'probe' => true, 'hinweis' => sprintf('Probe – würde in Pulse die Lizenz „%s“ entziehen und löschen.', $lizenz['description'])] + $nacharbeit;
             }
 
             if (in_array($lizenz['assignStatus'] ?? '', ['Assigned', 'Assigning', 'FailedToRevoke', 'FailedToAssign'], true)) {
@@ -198,7 +199,7 @@ final class PulseEinbindung
             return ['zustand' => 'fehler', 'meldung' => $e->getMessage()];
         }
 
-        return ['zustand' => 'erledigt', 'pulse_hinweis' => $tenantHinweis, 'info' => sprintf('Lizenz „%s“ entzogen und gelöscht', $lizenz['description']), 'hinweis' => ltrim($tenantHinweis)];
+        return ['zustand' => 'erledigt', 'info' => sprintf('Lizenz „%s“ entzogen und gelöscht', $lizenz['description'])] + $nacharbeit;
     }
 
     /**
@@ -222,10 +223,11 @@ final class PulseEinbindung
         }
     }
 
-    private function tenantHinweis(?string $tenantUid): string
+    /** @return array{nacharbeit?: array{pulse_company: string}} */
+    private function nacharbeit(?string $tenantUid): array
     {
         if (null === $tenantUid) {
-            return '';
+            return [];
         }
         try {
             $name = $this->schreiber->pulseTenant($tenantUid)['name'] ?? $tenantUid;
@@ -233,7 +235,7 @@ final class PulseEinbindung
             $name = $tenantUid;
         }
 
-        return sprintf(' Pulse-Company „%s“ bitte von Hand deaktivieren: propartner.veeam.com → „Pulse aufrufen“ → „Bei VCSP Pulse anmelden“ → Kunde öffnen → „Deactivate Customer Record“, danach in der VSPC im Pulse-Plugin „Sync Now“ (löschen geht nicht, auch nicht über die API).', $name);
+        return ['nacharbeit' => ['pulse_company' => $name]];
     }
 
     /** Wartet, bis $status() den Zielwert liefert; bei einem Fehlerwert oder nach Ablauf: Exception */

@@ -68,7 +68,7 @@ final class OffboardingAblauf
         $name = htmlspecialchars($freigabe['name']);
 
         return [
-            'pulse' => 'Pulse: Lizenz entziehen und löschen (nur wenn von dieser App angelegt); die Pulse-Company danach von Hand in VCSP Pulse deaktivieren',
+            'pulse' => 'Pulse: Lizenz entziehen und löschen (nur wenn von dieser App angelegt)',
             'vspc_tenant' => 'Cloud-Connect-Tenant in der VSPC entfernen (nur wenn von dieser App angelegt; Backup-Dateien bleiben bis zum Löschen der Box)',
             'vspc_company' => 'Company in der VSPC entfernen (nur wenn von dieser App angelegt und ohne Tenant)',
             'cloudconnect' => "Repository <strong>$name</strong> und sein Credential aus VBR entfernen (nur wenn von dieser App angelegt)",
@@ -116,7 +116,7 @@ final class OffboardingAblauf
             'vspc_company' => $this->vspc->entferneCompany((int) $freigabe['id'], $kundennr),
             'cloudconnect' => $this->vbr->entferne((int) $freigabe['id'], $kundennr),
             'hetzner' => $this->loescheBox($freigabe, $kundennr, $firma),
-            'abschluss' => $this->pruefeGeloescht($freigabe, (string) ($gespeichert['pulse']['pulse_hinweis'] ?? '')),
+            'abschluss' => $this->pruefeGeloescht($freigabe),
             default => ['zustand' => 'erledigt', 'demo' => true, 'info' => 'Es wurde nichts entfernt'],
         };
 
@@ -160,7 +160,7 @@ final class OffboardingAblauf
         return $ergebnis;
     }
 
-    private function pruefeGeloescht(array $freigabe, string $pulseHinweis = ''): array
+    private function pruefeGeloescht(array $freigabe): array
     {
         try {
             $box = $this->storageBoxen->hole($freigabe['id']);
@@ -169,7 +169,7 @@ final class OffboardingAblauf
         }
 
         return null === $box
-            ? ['zustand' => 'erledigt', 'info' => 'Hetzner meldet die Box als nicht mehr vorhanden'] + ('' !== $pulseHinweis ? ['hinweis' => 'Noch offen:'.$pulseHinweis] : [])
+            ? ['zustand' => 'erledigt', 'info' => 'Hetzner meldet die Box als nicht mehr vorhanden']
             : ['zustand' => 'fehler', 'meldung' => sprintf('Die Box %s ist bei Hetzner noch vorhanden (Status: %s).', $box['name'], $box['status'] ?? '?')];
     }
 }

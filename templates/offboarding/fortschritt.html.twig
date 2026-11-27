@@ -35,5 +35,15 @@
                 </div>
             </div>
         </section>
+
+        <section class="form-card nacharbeit" data-ablauf-target="nacharbeit" hidden>
+            <h2>Noch von Hand zu erledigen</h2>
+            <p class="flash flash-warn">Die Pulse-Company <strong data-feld="pulse_company"></strong> lässt sich nicht löschen und auch nicht über die API deaktivieren.</p>
+            <ol class="nacharbeit-schritte">
+                <li><a href="https://propartner.veeam.com" target="_blank" rel="noopener">propartner.veeam.com</a> öffnen → <strong>Pulse aufrufen</strong> → <strong>Bei VCSP Pulse anmelden</strong></li>
+                <li>Kunde <strong data-feld="pulse_company"></strong> öffnen → <strong>Deactivate Customer Record</strong></li>
+                <li>In der VSPC im Pulse-Plugin (Companies) auf <strong>Sync Now</strong> klicken</li>
+            </ol>
+        </section>
     </div>
 {% endblock %}

@@ -6,7 +6,7 @@ import { Controller } from '@hotwired/stimulus';
  * Damit man den Ablauf verfolgen kann, dauert jeder Schritt mindestens `mindauer` Millisekunden.
  */
 export default class extends Controller {
-    static targets = ['schritt', 'ende', 'meldung', 'ok', 'zurueck', 'zugang'];
+    static targets = ['schritt', 'ende', 'meldung', 'ok', 'zurueck', 'zugang', 'nacharbeit'];
     static values = { url: String, token: String, mindauer: { type: Number, default: 1000 } };
 
     connect() {
@@ -27,6 +27,7 @@ export default class extends Controller {
             this.zeige(li, ergebnis);
 
             if (ergebnis.zugangsdaten) this.zeigeZugang(ergebnis.zugangsdaten);
+            if (ergebnis.nacharbeit) this.zeigeNacharbeit(ergebnis.nacharbeit);
             if (ergebnis.warnung) warnungen.push(ergebnis.warnung);
             if (ergebnis.zustand !== 'erledigt') {
                 fehler = ergebnis.meldung || 'Unbekannter Fehler';
@@ -80,6 +81,15 @@ export default class extends Controller {
         infoEl.hidden = !text;
         infoEl.classList.toggle('step-info-error', fehler);
         infoEl.classList.toggle('step-hinweis', !fehler && !!text);
+    }
+
+    // Bereich "Noch von Hand zu erledigen" (Offboarding), z. B. Pulse-Company deaktivieren
+    zeigeNacharbeit(daten) {
+        if (!this.hasNacharbeitTarget) return;
+        for (const [feld, wert] of Object.entries(daten)) {
+            for (const el of this.nacharbeitTarget.querySelectorAll(`[data-feld="${feld}"]`)) el.textContent = wert;
+        }
+        this.nacharbeitTarget.hidden = false;
     }
 
     zeigeZugang(daten) {

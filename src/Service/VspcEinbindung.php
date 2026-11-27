@@ -16,6 +16,7 @@ use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientExcep
  * Company und Cloud-Connect-Tenant in der VSPC anlegen und wieder entfernen – PRODUKTIVSYSTEM.
  *
  * Aufbau wie bei den bestehenden Kunden (gelesen 2026-11-27):
+ *  - Company: Agenten- und Server-Verwaltung ein, ohne Limit (wie 47 von 61 Kunden)
  *  - Company: Name = Firma, Land, "Default subscription plan", Login = Kürzel klein, keine E-Mail
  *  - Tenant: Name = Kürzel klein, gleiches Passwort wie der Company-Login, 1 Task,
  *    Standalone-Gateways, der Company zugeordnet
@@ -74,7 +75,13 @@ final class VspcEinbindung
                 'subscriptionPlanUid' => $this->vspc->standardAboPlan(),
                 'isRestAccessEnabled' => false,
                 'isAlarmDetectEnabled' => false,
-                'companyServices' => ['remoteServices' => ['isBackupResourcesEnabled' => true]],
+                // Wie bei den meisten Kunden: Agenten- und Server-Verwaltung erlaubt, ohne Limit
+                // (in der VSPC-Liste Spalte "Backup Resources" = Assigned)
+                'companyServices' => ['remoteServices' => [
+                    'isBackupResourcesEnabled' => true,
+                    'backupAgentsManagement' => ['isHardQuotaEnabled' => false, 'workstationAgentsQuota' => null, 'serverAgentsQuota' => null],
+                    'backupServersManagement' => ['backupServerQuota' => null],
+                ]],
             ];
             $tenantSpec = [
                 'credentials' => ['userName' => $login],

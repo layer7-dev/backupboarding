@@ -99,7 +99,7 @@ final class PulseEinbindung
             $spec = $this->lizenzSpec($daten, new \DateTimeImmutable('now', new \DateTimeZone('Europe/Zurich')));
             if (!$this->schreiber->darfPulseSchreiben() || !empty($vspc['probe']) || empty($vspc['company'])) {
                 return ['zustand' => 'erledigt', 'probe' => true, 'hinweis' => sprintf(
-                    'Probe – würde in Pulse die Company „%s“ anlegen (wie „Create Company → In VCSP Pulse“) und eine Lizenz zuweisen: %s, %s, %d Punkte, automatisches Reporting, Ablauf %s, Beschreibung „%s“',
+                    'Probe – würde in Pulse abgleichen (Sync Now), die Company „%s“ anlegen (wie „Create Company → In VCSP Pulse“) und eine Lizenz zuweisen: %s, %s, %d Punkte, automatisches Reporting, Ablauf %s, Beschreibung „%s“',
                     $daten->firma, $spec['productId'], self::workloadText($spec), $daten->punkteTotal(),
                     substr($spec['expirationDate'], 0, 10), $spec['description'],
                 )];
@@ -189,13 +189,14 @@ final class PulseEinbindung
     }
 
     /**
-     * Das Pulse-Plugin kennt eine neue VSPC-Company erst nach seinem Abgleich (sonst 404
-     * "Cannot find Company"): dann Abgleich anstossen und bis zu WARTEN_SEKUNDEN erneut versuchen.
+     * Das Pulse-Plugin kennt eine neue VSPC-Company erst nach seinem Abgleich: darum vorher immer
+     * den Abgleich anstossen ("Sync Now"). Meldet die VSPC trotzdem 404 "Cannot find Company",
+     * bis zu WARTEN_SEKUNDEN alle 15 Sekunden erneut versuchen.
      */
     private function legePulseCompanyAn(string $companyUid): ?string
     {
+        $this->schreiber->synchronisierePulse();
         $ende = time() + self::WARTEN_SEKUNDEN;
-        $abgeglichen = false;
         while (true) {
             try {
                 return $this->schreiber->legePulseTenantAn($companyUid)['instanceUid'] ?? null;
@@ -203,10 +204,6 @@ final class PulseEinbindung
                 if (!str_contains($e->getMessage(), '(404)') || time() >= $ende) {
                     throw $e;
                 }
-            }
-            if (!$abgeglichen) {
-                $this->schreiber->synchronisierePulse();
-                $abgeglichen = true;
             }
             sleep(15);
         }

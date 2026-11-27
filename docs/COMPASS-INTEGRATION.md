@@ -110,6 +110,34 @@ openssl s_client -connect veeam.l7cloud.io:9419 </dev/null 2>/dev/null \
 HTTP-Clients: siehe `config/packages/framework.yaml` (`hetzner.client`, `vspc.client`,
 `vspc_schreiben.client`, `vbr.client`).
 
+### 3.1 Zugänge und Tokens
+
+Grundsätze für alle Zugänge:
+- **Nie ins Repo:** `.env` enthält nur leere Platzhalter; echte Werte in `.env.local` (git-ignoriert) bzw. im
+  Secret-Speicher von Compass. Vor jedem Commit prüfen, dass keine Zugangsdaten mitgehen.
+- **Nie ausgeben:** Tokens nicht in Logs, Fehlermeldungen, Konsolenausgaben oder Oberflächen anzeigen
+  (auch nicht beim Prüfen der Konfiguration – nur Variablennamen bzw. „gesetzt/nicht gesetzt“ ausgeben).
+- **Getrennt nach Zweck:** Lese- und Schreibzugriff wo möglich mit getrennten Zugängen; der Schreibzugang
+  wird nur geladen, wenn der jeweilige Schreibschalter an ist.
+- **Rotation:** Jeder Zugang muss ohne Code-Änderung austauschbar sein (nur Secret ändern). Nach einem
+  Wechsel: lesender Prüfbefehl (Abschnitt 12) und Probe-Lauf. Ein Token, der irgendwo im Klartext
+  aufgetaucht ist (Chat, Ticket, Log), sofort widerrufen und neu erstellen.
+
+| Zugang | Wo erstellen | Rechte / Hinweise |
+|---|---|---|
+| **Hetzner API-Token** (`HETZNER_API_TOKEN`) | Hetzner Console → Projekt → Sicherheit → API-Tokens | Gilt **nur für ein Projekt**. „Lesen & Schreiben“ für An-/Ablegen; für den reinen Bestandsabgleich reicht ein Lese-Token. Prototyp nutzt ein **Testprojekt** – für den Echtbetrieb Token des produktiven Projekts (ggf. je Projekt einen) anlegen. Wird beim Erstellen nur einmal angezeigt. |
+| **VSPC API-Key lesend** (`VSPC_API_TOKEN`) | VSPC-Portal, als Benutzer mit Leserechten: Benutzerprofil → API-Keys | Für alle lesenden Abfragen (Vorabprüfung, Dateneingang, Job-Stati, Bestandsabgleich). |
+| **VSPC API-Key schreibend** (`VSPC_API_TOKEN_SCHREIBEN`) | VSPC-Portal, angemeldet als **Administrator**: Benutzerprofil → API-Keys | Betreiberentscheidung: Admin-Key. Ein eigener Dienstbenutzer mit Rolle „Portal Operator“ darf die API nicht nutzen; „Portal Administrator“ hätte dieselben Rechte wie der Admin – daher kein Gewinn. Passwort-Anmeldung (`POST /api/v3/token`) vermeiden: dauert ~40 s, bei Fehlversuchen HTTP 429. Der Key gilt auch für Pulse (Pulse läuft über die VSPC). |
+| **VBR-Dienstkonto** (`VBR_USERNAME`, `VBR_PASSWORD`) | Auf dem VBR-Server (Windows, nicht in einer Domäne): lokaler Benutzer, dann in der VBR-Konsole unter *Users and Roles* die Rolle **Veeam Backup Administrator** zuweisen | Format `HOSTNAME\benutzer`. Die REST-API (Port 9419) holt damit per OAuth2 (password grant) ein Token; Token wird bis kurz vor Ablauf wiederverwendet. Beim Anlegen des Windows-Benutzers: Beschreibung max. 48 Zeichen. Passwort ohne Ablauf oder mit geregeltem Wechsel. |
+| **VBR-Zertifikats-Pin** (`VBR_CERT_PIN`) | Befehl oben | Kein Geheimnis, aber sicherheitsrelevant: ändert sich, wenn das VBR-Zertifikat erneuert wird – dann schlägt jede Verbindung mit „public key does not match pinned public key“ fehl. Pin neu ermitteln und **vorher prüfen**, dass das neue Zertifikat wirklich vom VBR-Server stammt. |
+| **VCSP Pulse / ProPartner** | propartner.veeam.com → Pulse | Kein API-Zugang der App nötig; nur für die manuelle Deaktivierung von Pulse-Companies. Die VSPC selbst ist per Pulse-Token angebunden (VSPC → Pulse-Plugin → Plugin Status); dieser Token läuft ab und muss in der VSPC erneuert werden – sonst schlagen alle Pulse-Schritte fehl (`GET pulse` → `status`). |
+
+Prüfen, ob alles gesetzt ist, ohne Werte zu zeigen (Beispiel):
+
+```
+grep -oE '^(HETZNER_API_TOKEN|VSPC_API_TOKEN|VSPC_API_TOKEN_SCHREIBEN|VBR_USERNAME|VBR_PASSWORD|VBR_CERT_PIN)=.' .env.local | cut -d= -f1
+```
+
 ---
 
 ## 4. Namens- und Kürzelregeln (layer7-Wiki „Name Standard für Kunden“)
@@ -339,7 +367,7 @@ Ein reproduzierbares Vorgehen für diese Auswertung steht in Abschnitt 11.1.
 5. Kundendaten sind fest im Code (`src/Data/Kunden.php`); Kundenseite und Kacheln sind teils Platzhalter.
 6. `BoxProtokoll` schreibt Box-Zugangsdaten **im Klartext** in eine Textdatei – nur für Testboxen so gewollt,
    in Compass **nicht übernehmen**.
-7. Das VSPC-Schreibrecht hängt am Admin-API-Key; dessen Rotation muss in Compass konfigurierbar sein.
+7. Das VSPC-Schreibrecht hängt am Admin-API-Key; dessen Rotation muss in Compass konfigurierbar sein (siehe 3.1).
 8. Die Box-Grösse wird nicht nachträglich angepasst (Kontingent der Backup-Ressource = Grösse bei Anlage).
 9. Pulse-Lizenz wird nicht nachträglich an geänderte Workload-Anzahlen angepasst (möglich per PATCH der
    Workloads – noch nicht umgesetzt).

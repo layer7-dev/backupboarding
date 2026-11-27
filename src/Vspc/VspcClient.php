@@ -56,6 +56,46 @@ final class VspcClient
         return $ergebnis;
     }
 
+    /**
+     * Nur lesend: gibt es zu Kürzel oder Firmenname schon etwas in VSPC/Cloud Connect/Pulse?
+     * Geprüft werden (Gross-/Kleinschreibung egal):
+     *  - Company mit gleichem Namen
+     *  - Cloud-Connect-Tenant mit Namen = Kürzel (so heissen die Tenants bisher)
+     *  - Portal-Benutzer mit Namen = Kürzel (Company-Login)
+     *  - Pulse-Tenant mit gleichem Namen
+     *
+     * @return list<string> gefundene Konflikte (leer = frei)
+     */
+    public function konflikte(string $kuerzel, string $firma): array
+    {
+        $kuerzel = mb_strtolower($kuerzel);
+        $firma = mb_strtolower(trim($firma));
+        $konflikte = [];
+
+        foreach ($this->alle('organizations/companies') as $c) {
+            if (mb_strtolower(trim($c['name'])) === $firma) {
+                $konflikte[] = 'Company „'.$c['name'].'“';
+            }
+        }
+        foreach ($this->alle('infrastructure/sites/tenants') as $t) {
+            if (mb_strtolower($t['name']) === $kuerzel) {
+                $konflikte[] = 'Cloud-Connect-Tenant „'.$t['name'].'“';
+            }
+        }
+        foreach ($this->alle('users') as $u) {
+            if (mb_strtolower($u['userName']) === $kuerzel) {
+                $konflikte[] = 'Portal-Benutzer „'.$u['userName'].'“ ('.$u['role'].')';
+            }
+        }
+        foreach ($this->alle('pulse/tenants') as $p) {
+            if (mb_strtolower(trim($p['name'])) === $firma) {
+                $konflikte[] = 'Pulse-Tenant „'.$p['name'].'“';
+            }
+        }
+
+        return array_values(array_unique($konflikte));
+    }
+
     /** Alle Einträge einer Liste, folgt der Paginierung (limit/offset) */
     private function alle(string $pfad): array
     {

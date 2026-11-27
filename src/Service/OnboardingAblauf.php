@@ -8,6 +8,8 @@ use App\Hetzner\HetznerException;
 use App\Hetzner\PasswortGenerator;
 use App\Hetzner\StorageBoxClient;
 use App\Vbr\VbrException;
+use App\Vspc\VspcClient;
+use App\Vspc\VspcException;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
 use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientException;
 
@@ -39,6 +41,7 @@ final class OnboardingAblauf
         private readonly BoxProtokoll $protokoll,
         private readonly KundenBackup $kundenBackup,
         private readonly VbrEinbindung $vbr,
+        private readonly VspcClient $vspc,
     ) {
     }
 
@@ -164,7 +167,17 @@ final class OnboardingAblauf
             return ['zustand' => 'fehler', 'meldung' => sprintf('In VBR gibt es schon Einträge zum Kürzel %s: %s', $daten->kuerzel, implode(', ', $konflikte))];
         }
 
-        return ['zustand' => 'erledigt', 'info' => 'Hetzner und VBR geprüft: frei · VSPC, Pulse: Demo'];
+        // VSPC (Company, Tenant, Login) und Pulse ebenfalls nur lesend prüfen
+        try {
+            $konflikte = $this->vspc->konflikte((string) $daten->kuerzel, (string) $daten->firma);
+        } catch (VspcException|HttpClientException $e) {
+            return ['zustand' => 'fehler', 'meldung' => 'VSPC konnte nicht geprüft werden: '.$e->getMessage()];
+        }
+        if ([] !== $konflikte) {
+            return ['zustand' => 'fehler', 'meldung' => sprintf('In der VSPC gibt es schon Einträge zu %s / %s: %s', $daten->kuerzel, $daten->firma, implode(', ', $konflikte))];
+        }
+
+        return ['zustand' => 'erledigt', 'info' => 'Hetzner, VBR, VSPC und Pulse geprüft: frei'];
     }
 
     private function legeStorageBoxAn(string $kundennr, OnboardingDaten $daten): array

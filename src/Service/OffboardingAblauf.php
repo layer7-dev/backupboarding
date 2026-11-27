@@ -68,7 +68,7 @@ final class OffboardingAblauf
         $name = htmlspecialchars($freigabe['name']);
 
         return [
-            'pulse' => 'Pulse: Lizenz entziehen und löschen (nur wenn von dieser App angelegt); die Pulse-Company danach von Hand im Pulse-Portal löschen',
+            'pulse' => 'Pulse: Lizenz entziehen und löschen (nur wenn von dieser App angelegt); die Pulse-Company danach von Hand in VCSP Pulse deaktivieren',
             'vspc_tenant' => 'Cloud-Connect-Tenant in der VSPC entfernen (nur wenn von dieser App angelegt; Backup-Dateien bleiben bis zum Löschen der Box)',
             'vspc_company' => 'Company in der VSPC entfernen (nur wenn von dieser App angelegt und ohne Tenant)',
             'cloudconnect' => "Repository <strong>$name</strong> und sein Credential aus VBR entfernen (nur wenn von dieser App angelegt)",

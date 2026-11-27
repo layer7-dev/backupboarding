@@ -22,7 +22,8 @@ use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientExcep
  *  - Ablaufdatum: wie im Portal vorbelegt, der 15. des dritten Folgemonats
  *    (Pulse verlängert automatisch reportete Lizenzen selbst)
  *
- * Die Pulse-Company lässt sich über die API nicht löschen; das Offboarding gibt dazu einen Hinweis.
+ * Die Pulse-Company lässt sich nicht löschen, nur in VCSP Pulse deaktivieren (nicht über die API);
+ * das Offboarding gibt dazu einen Hinweis. Deaktivierte Einträge verschwinden nach dem Sync aus der VSPC.
  */
 final class PulseEinbindung
 {
@@ -220,7 +221,7 @@ final class PulseEinbindung
             $name = $tenantUid;
         }
 
-        return sprintf(' Pulse-Company „%s“ bitte von Hand im Pulse-Portal löschen (geht nicht über die API).', $name);
+        return sprintf(' Pulse-Company „%s“ bitte von Hand deaktivieren: propartner.veeam.com → „Pulse aufrufen“ → „Bei VCSP Pulse anmelden“ → Kunde öffnen → „Deactivate Customer Record“, danach in der VSPC im Pulse-Plugin „Sync Now“ (löschen geht nicht, auch nicht über die API).', $name);
     }
 
     /** Wartet, bis $status() den Zielwert liefert; bei einem Fehlerwert oder nach Ablauf: Exception */

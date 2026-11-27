@@ -24,6 +24,19 @@ framework:
                 headers:
                     Accept: 'application/json'
                 timeout: 10
+            # Veeam Backup & Replication REST API – Anmeldung über VbrClient (OAuth2, Benutzer/Passwort)
+            # Selbstsigniertes Zertifikat ohne Hostnamen: Kette und Hostname werden nicht geprüft,
+            # stattdessen muss der öffentliche Schlüssel exakt VBR_CERT_PIN entsprechen (sonst Abbruch).
+            vbr.client:
+                base_uri: '%env(VBR_API_URL)%'
+                headers:
+                    Accept: 'application/json'
+                    x-api-version: '%env(VBR_API_VERSION)%'
+                verify_peer: false
+                verify_host: false
+                peer_fingerprint:
+                    pin-sha256: '%env(VBR_CERT_PIN)%'
+                timeout: 20
 
 when@test:
     framework:

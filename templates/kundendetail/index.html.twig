@@ -74,7 +74,20 @@
                 <dt>Letzter Dateneingang</dt><dd>{% import 'hetzner_boxen/_macros.html.twig' as m %}{{ m.dateneingang(backup.dateneingang ?? null) }}</dd>
                 <dt>Backup-Jobs</dt><dd>{{ m.jobs(backup.jobs ?? null) }}</dd>
                 <dt>Angelegt</dt><dd>{{ backup.erstellt ? backup.erstellt|date('d.m.Y H:i', 'Europe/Zurich') : '–' }}</dd>
-                <dt>Cloud Connect · VSPC · Pulse</dt><dd>eingerichtet <span class="step-state step-demo">Demo</span></dd>
+                {# Was die App angelegt hat, steht als ID-Label an der Box #}
+                {% set l = backup.labels %}
+                {% set teile = [
+                    ['VBR-Repository', l.vbr_repository is defined],
+                    ['VSPC-Company', l.vspc_company is defined],
+                    ['Cloud-Connect-Tenant', l.vspc_tenant is defined],
+                    ['Pulse-Company', l.pulse_tenant is defined],
+                    ['Pulse-Lizenz', l.pulse_lizenz is defined],
+                ] %}
+                <dt>VBR · VSPC · Pulse</dt><dd class="einrichtung">
+                    {%- for t in teile -%}
+                        <span class="eingang eingang-{{ t[1] ? 'ok' : 'unbekannt' }}" title="{{ t[1] ? 'von dieser App angelegt' : 'nicht von dieser App angelegt (ggf. von Hand)' }}">{{ t[1] ? '✓' : '–' }} {{ t[0] }}</span>
+                    {%- endfor -%}
+                </dd>
             </dl>
             <ul class="box-liste">
                 {{ include('hetzner_boxen/_box.html.twig', {box: backup}) }}

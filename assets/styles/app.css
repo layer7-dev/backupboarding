@@ -270,3 +270,4 @@ details.ref summary { cursor: pointer; color: var(--muted); font-size: 14px; }
 .eingang-tenant { color: var(--muted); }
 .job-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: .25rem; }
 .job-detail { color: var(--muted); font-size: .9em; }
+.einrichtung { display: flex; flex-wrap: wrap; gap: .25rem .75rem; }

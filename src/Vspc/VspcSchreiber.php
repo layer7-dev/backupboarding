@@ -155,6 +155,13 @@ final class VspcSchreiber
         return $this->anfrage('POST', 'pulse/tenants', ['query' => ['companyUid' => $companyUid, 'rewriteExisting' => 'false']]);
     }
 
+    /** Stösst den Abgleich des Pulse-Plugins an (neue VSPC-Companies kennt es erst danach) */
+    public function synchronisierePulse(): void
+    {
+        $this->pruefePulseSchreiben(self::MARKIERUNG);
+        $this->anfrage('POST', 'pulse/sync');
+    }
+
     public function legeLizenzAn(array $spec): array
     {
         $this->pruefePulseSchreiben($spec['description'] ?? null);

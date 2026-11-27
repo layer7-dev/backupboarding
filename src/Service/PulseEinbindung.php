@@ -121,7 +121,7 @@ final class PulseEinbindung
                             return ['zustand' => 'fehler', 'meldung' => 'In Pulse gibt es inzwischen: '.implode(', ', $pulse).'. Es wurde nichts angelegt.'];
                         }
                     }
-                    $tenantUid = $this->schreiber->legePulseTenantAn($companyUid)['instanceUid'] ?? null;
+                    $tenantUid = $this->legePulseCompanyAn($companyUid);
                 }
                 if (null === $tenantUid) {
                     return ['zustand' => 'fehler', 'meldung' => 'Pulse-Company wurde angelegt, aber ohne ID gemeldet. Bitte in der VSPC unter Pulse prüfen.'];
@@ -186,6 +186,30 @@ final class PulseEinbindung
         }
 
         return ['zustand' => 'erledigt', 'pulse_hinweis' => $tenantHinweis, 'info' => sprintf('Lizenz „%s“ entzogen und gelöscht', $lizenz['description']), 'hinweis' => ltrim($tenantHinweis)];
+    }
+
+    /**
+     * Das Pulse-Plugin kennt eine neue VSPC-Company erst nach seinem Abgleich (sonst 404
+     * "Cannot find Company"): dann Abgleich anstossen und bis zu WARTEN_SEKUNDEN erneut versuchen.
+     */
+    private function legePulseCompanyAn(string $companyUid): ?string
+    {
+        $ende = time() + self::WARTEN_SEKUNDEN;
+        $abgeglichen = false;
+        while (true) {
+            try {
+                return $this->schreiber->legePulseTenantAn($companyUid)['instanceUid'] ?? null;
+            } catch (VspcException $e) {
+                if (!str_contains($e->getMessage(), '(404)') || time() >= $ende) {
+                    throw $e;
+                }
+            }
+            if (!$abgeglichen) {
+                $this->schreiber->synchronisierePulse();
+                $abgeglichen = true;
+            }
+            sleep(15);
+        }
     }
 
     private function tenantHinweis(?string $tenantUid): string

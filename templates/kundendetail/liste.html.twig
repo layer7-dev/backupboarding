@@ -1,0 +1,25 @@
+{% extends 'layout.html.twig' %}
+
+{% block title %}Kundenliste{% endblock %}
+
+{% block content %}
+    <section class="page-head">
+        <h1>Kundenliste</h1>
+    </section>
+
+    <div class="table-wrap">
+        <table class="punkte kundenliste">
+            <thead><tr><th>Kunde</th><th>Kundennr.</th><th>Standort</th><th>Status</th></tr></thead>
+            <tbody>
+                {% for kunde in kunden %}
+                    <tr>
+                        <td><a href="{{ path('app_kundendetail', {kundennr: kunde.kundennr}) }}">{{ kunde.name }}</a></td>
+                        <td>{{ kunde.kundennr }}</td>
+                        <td>{{ kunde.standort }}</td>
+                        <td>{{ kunde.status }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% endblock %}

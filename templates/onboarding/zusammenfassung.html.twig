@@ -1,0 +1,56 @@
+{% extends 'layout.html.twig' %}
+
+{% block title %}Veeam Onboarding – Zusammenfassung{% endblock %}
+
+
+{% block content %}
+    <section class="page-head">
+        <div class="crumbs small">
+            Kunden <span class="sep">›</span>
+            <a href="{{ path('app_kundendetail', {kundennr: kunde.kundennr}) }}">{{ kunde.name }}</a> <span class="sep">›</span>
+            Veeam Onboarding
+        </div>
+        <h1>Zusammenfassung</h1>
+        <p class="lead">Bitte die Angaben prüfen. Mit <strong>Backup anlegen</strong> wird das Backup angelegt (der Fortschritt wird auf der nächsten Seite angezeigt), mit <strong>Zurück</strong> lassen sich die Eingaben ändern.</p>
+    </section>
+
+    {% for meldung in app.flashes('warnung') %}
+        <div class="flash flash-warn">{{ meldung }}</div>
+    {% endfor %}
+
+
+    <section class="form-card">
+        <h2>Eingaben</h2>
+        <dl class="summary">
+            <dt>Firma</dt><dd>{{ daten.firma }}</dd>
+            <dt>Land</dt><dd>{{ landName }}</dd>
+            <dt>Kürzel</dt><dd>{{ daten.kuerzel }}</dd>
+            <dt>Box-Grösse</dt><dd>{{ boxLabel }}</dd>
+            <dt>Lizenz (Edition)</dt><dd>{{ daten.edition }}</dd>
+            <dt>Geräte</dt><dd>{{ daten.anzahlWorkloads }} (VM, Server, Workstation)</dd>
+            <dt>Lizenzpunkte</dt><dd>{{ daten.punkteTotal }}</dd>
+        </dl>
+
+        <div class="table-wrap">
+            <table class="punkte">
+                <thead><tr><th>Typ</th><th>Anzahl</th><th>Punkte pro Instanz</th><th>Punkte</th></tr></thead>
+                <tbody>
+                    {% for zeile in daten.punkteAufstellung %}
+                        <tr><td>{{ zeile.label }}{% if zeile.unbestaetigt %} <span class="badge-warn" title="Punktwert angenommen, nicht bestätigt">unbestätigt</span>{% endif %}</td><td>{{ zeile.anzahl }}</td><td>{{ zeile.proInstanz }}</td><td>{{ zeile.summe }}</td></tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr><td>Total</td><td></td><td></td><td>{{ daten.punkteTotal }}</td></tr>
+                </tfoot>
+            </table>
+        </div>
+    </section>
+
+    <div class="form-actions">
+        <form method="post" action="{{ path('app_onboarding_anlegen', {kundennr: kunde.kundennr}) }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('submit') }}" data-controller="csrf-protection">
+            <button type="submit" class="btn btn-primary">Backup anlegen</button>
+        </form>
+        <a href="{{ path('app_onboarding', {kundennr: kunde.kundennr}) }}" class="btn">Zurück</a>
+    </div>
+{% endblock %}

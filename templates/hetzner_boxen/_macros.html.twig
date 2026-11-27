@@ -1,0 +1,25 @@
+{# Bytes lesbar machen (binär, wie Hetzner: 1 TB = 1024⁴ Bytes) #}
+{% macro groesse(bytes) %}
+    {%- if bytes >= 1024 ** 4 -%}{{ (bytes / 1024 ** 4)|number_format(2, ',', '’') }} TB
+    {%- elseif bytes >= 1024 ** 3 -%}{{ (bytes / 1024 ** 3)|number_format(1, ',', '’') }} GB
+    {%- else -%}{{ (bytes / 1024 ** 2)|number_format(0, ',', '’') }} MB
+    {%- endif -%}
+{% endmacro %}
+
+{# Letzter Dateneingang aus Cloud Connect; erwartet box.dateneingang (siehe App\Vspc\Dateneingang) #}
+{% macro dateneingang(d) %}
+    {%- if d is null -%}
+        <span class="eingang eingang-unbekannt" title="VSPC nicht erreichbar">unbekannt</span>
+    {%- elseif not d.zugeordnet -%}
+        <span class="eingang eingang-unbekannt">kein Cloud-Connect-Tenant zugeordnet</span>
+    {%- elseif d.stufe == 'nie' -%}
+        <span class="eingang eingang-kritisch">noch nie (Tenant {{ d.tenant }})</span>
+    {%- else -%}
+        <span class="eingang eingang-{{ d.stufe }}" title="{{ d.zeit|date('d.m.Y H:i', 'Europe/Zurich') }} · Tenant {{ d.tenant }}">
+            {%- if d.stunden < 1 -%}vor weniger als 1 Std.
+            {%- elseif d.stunden < 72 -%}vor {{ d.stunden }} Std.
+            {%- else -%}vor {{ (d.stunden / 24)|round(0, 'floor') }} Tagen ({{ d.stunden|number_format(0, ',', '’') }} Std.)
+            {%- endif -%}
+        </span>
+    {%- endif -%}
+{% endmacro %}

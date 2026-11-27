@@ -1,0 +1,99 @@
+import { Controller } from '@hotwired/stimulus';
+
+/*
+ * Arbeitet die Onboarding-Schritte nacheinander ab (von oben nach unten).
+ * Jeder Schritt wird per POST ausgeführt; der Status wechselt "offen" → "läuft" → grüner Haken.
+ * Damit man den Ablauf verfolgen kann, dauert jeder Schritt mindestens `mindauer` Millisekunden.
+ */
+export default class extends Controller {
+    static targets = ['schritt', 'ende', 'meldung', 'ok', 'zurueck', 'zugang'];
+    static values = { url: String, token: String, mindauer: { type: Number, default: 1000 } };
+
+    connect() {
+        if (this.laeuft) return;
+        this.laeuft = true;
+        this.starte();
+    }
+
+    async starte() {
+        let fehler = null;
+        const warnungen = [];
+
+        for (const li of this.schrittTargets) {
+            const schritt = li.dataset.schritt;
+            this.zeige(li, { zustand: 'laeuft' });
+
+            const [ergebnis] = await Promise.all([this.fuehreAus(schritt), this.warte(this.mindauerValue)]);
+            this.zeige(li, ergebnis);
+
+            if (ergebnis.zugangsdaten) this.zeigeZugang(ergebnis.zugangsdaten);
+            if (ergebnis.warnung) warnungen.push(ergebnis.warnung);
+            if (ergebnis.zustand !== 'erledigt') {
+                fehler = ergebnis.meldung || 'Unbekannter Fehler';
+                break;
+            }
+        }
+
+        this.beende(fehler, warnungen);
+    }
+
+    async fuehreAus(schritt) {
+        try {
+            const antwort = await fetch(this.urlValue.replace('__SCHRITT__', schritt), {
+                method: 'POST',
+                headers: { 'X-CSRF-Token': this.tokenValue, Accept: 'application/json' },
+            });
+            return await antwort.json();
+        } catch (e) {
+            return { zustand: 'fehler', meldung: `Keine Antwort vom Server (${e.message})` };
+        }
+    }
+
+    zeige(li, { zustand, demo, meldung }) {
+        const status = li.querySelector('[data-rolle="status"]');
+        const infoEl = li.querySelector('[data-rolle="info"]');
+        const badge = (klasse, text, titel) => {
+            const span = document.createElement('span');
+            span.className = `step-state ${klasse}`;
+            span.textContent = text;
+            if (titel) span.title = span.ariaLabel = titel;
+            return span;
+        };
+
+        li.classList.toggle('is-running', zustand === 'laeuft');
+        if (zustand === 'laeuft') {
+            status.replaceChildren(badge('step-running', 'läuft …'));
+        } else if (zustand === 'erledigt') {
+            status.replaceChildren(badge('step-done', '✓', 'erledigt'), ...(demo ? [badge('step-demo', 'Demo')] : []));
+        } else if (zustand === 'fehler') {
+            status.replaceChildren(badge('step-error', 'Fehler'));
+        }
+
+        // Unter dem Schritt steht nur bei einem Fehler eine Meldung
+        const fehler = zustand === 'fehler';
+        infoEl.textContent = fehler ? (meldung || 'Unbekannter Fehler') : '';
+        infoEl.hidden = !fehler;
+    }
+
+    zeigeZugang(daten) {
+        for (const [feld, wert] of Object.entries(daten)) {
+            const el = this.zugangTarget.querySelector(`[data-feld="${feld}"]`);
+            if (el) el.textContent = wert;
+        }
+        this.zugangTarget.hidden = false;
+    }
+
+    beende(fehler, warnungen) {
+        this.meldungTarget.className = `flash ${fehler ? 'flash-error' : 'flash-ok'}`;
+        this.meldungTarget.textContent = fehler
+            ? `Abgebrochen: ${fehler}`
+            : ['Alle Schritte erfolgreich durchgelaufen.', ...warnungen].join(' ');
+        this.okTarget.hidden = !!fehler;
+        this.zurueckTarget.hidden = !fehler;
+        this.endeTarget.hidden = false;
+    }
+
+    warte(ms) {
+        return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+}

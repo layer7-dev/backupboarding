@@ -1,0 +1,96 @@
+{% extends 'layout.html.twig' %}
+
+{% block title %}Kundendetail{% endblock %}
+
+{% block content %}
+    <section class="head">
+        <div class="head-left">
+            <div class="crumbs small">Kunden <span class="sep">›</span> {{ kunde.name }}</div>
+            <h1>{{ kunde.name }}</h1>
+            <span class="badge-ok">● {{ kunde.status }}</span>
+            <p class="facts">Kundennr. {{ kunde.kundennr }} · {{ kunde.standort }} · {{ kunde.provider }}</p>
+            <div class="field">
+                <label for="sprache">Unterlagen auf</label>
+                <select id="sprache"><option>{{ kunde.sprache }}</option><option>Englisch</option><option>Französisch</option></select>
+            </div>
+            <div class="field">
+                <label for="verantwortlich">Kundenverantwortlich</label>
+                <select id="verantwortlich" class="wide"><option>{{ kunde.verantwortlich ?? '— niemand' }}</option></select>
+            </div>
+            <a href="#" class="edit-link">Kunde bearbeiten</a>
+        </div>
+
+        <dl class="meta">
+            {% for m in kunde.meta %}
+                <div>
+                    <dt>{{ m.label }}</dt>
+                    <dd><span class="dot dot-{{ m.tone }}"></span>{{ m.value }}</dd>
+                </div>
+            {% endfor %}
+        </dl>
+
+        <div class="head-actions">
+            <button type="button" class="btn">Compass Graph öffnen</button>
+            <button type="button" class="btn">Operations-Kontext</button>
+            <button type="button" class="btn">…</button>
+        </div>
+    </section>
+
+    <section class="stats">
+        {% for titel, werte in kacheln %}
+            <div class="stat-card">
+                <h2>{{ titel }}</h2>
+                {% for label, wert in werte %}
+                    <div class="row"><span>{{ label }}</span><strong>{{ wert }}</strong></div>
+                {% endfor %}
+            </div>
+        {% endfor %}
+    </section>
+
+    <nav class="tabs">
+        {% for tab in tabs %}
+            <a href="#" class="{{ tab == aktiverTab ? 'is-active' }}">{{ tab }}</a>
+        {% endfor %}
+    </nav>
+
+    {% for meldung in app.flashes('warnung') %}
+        <div class="flash flash-warn">{{ meldung }}</div>
+    {% endfor %}
+
+    <section class="panel">
+        <div class="panel-head">
+            <div>
+                <h2>Veeam Cloud Backup</h2>
+            </div>
+        </div>
+
+        {% if backupFehler %}
+            <div class="flash flash-error">Backup-Status konnte nicht von Hetzner geladen werden: {{ backupFehler }}</div>
+        {% elseif backup %}
+            <dl class="summary backup-veeam">
+                <dt>Lizenz (Edition)</dt><dd>{{ (backup.labels.edition ?? '–')|replace({'_': ' '}) }}</dd>
+                <dt>Kürzel</dt><dd>{{ backup.labels.kuerzel ?? '–' }}</dd>
+                <dt>Lizenzpunkte</dt><dd>{{ backup.labels.punkte ?? '–' }}{% if backup.labels.anzahl_vm is defined %} <span class="punkte-detail">({{ backup.labels.anzahl_vm }} VM · {{ backup.labels.anzahl_server }} Server · {{ backup.labels.anzahl_workstation }} Workstation)</span>{% endif %}</dd>
+                <dt>Letzter Dateneingang</dt><dd>{% import 'hetzner_boxen/_macros.html.twig' as m %}{{ m.dateneingang(backup.dateneingang ?? null) }}</dd>
+                <dt>Angelegt</dt><dd>{{ backup.erstellt ? backup.erstellt|date('d.m.Y H:i', 'Europe/Zurich') : '–' }}</dd>
+                <dt>Cloud Connect · VSPC · Pulse</dt><dd>eingerichtet <span class="step-state step-demo">Demo</span></dd>
+            </dl>
+            <ul class="box-liste">
+                {{ include('hetzner_boxen/_box.html.twig', {box: backup}) }}
+            </ul>
+        {% else %}
+            <p class="lead">Für diesen Kunden ist noch kein Veeam Cloud Backup eingerichtet.</p>
+        {% endif %}
+
+        <div class="boarding-actions">
+            {# Onboarding nur ohne bestehendes Backup, Offboarding nur mit #}
+            {% if backup %}
+                <span class="btn is-disabled" aria-disabled="true" title="Backup ist bereits eingerichtet">Onboarding</span>
+                <a href="{{ path('app_offboarding', {kundennr: kunde.kundennr}) }}" class="btn btn-danger" data-turbo="false">Offboarding</a>
+            {% else %}
+                <a href="{{ path('app_onboarding', {kundennr: kunde.kundennr, neu: 1}) }}" class="btn btn-primary">Onboarding</a>
+                <span class="btn is-disabled" aria-disabled="true" title="Kein Backup vorhanden">Offboarding</span>
+            {% endif %}
+        </div>
+    </section>
+{% endblock %}

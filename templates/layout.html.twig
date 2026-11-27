@@ -1,0 +1,89 @@
+{% extends 'base.html.twig' %}
+
+{% set navigation = [
+    {label: 'Übersicht'},
+    {section: 'Infrastruktur'},
+    {label: 'Infrastruktur'},
+    {label: 'Firewall'},
+    {label: 'Hetzner Boxen', route: 'app_hetzner_boxen'},
+    {section: 'Operativ'},
+    {label: 'Kunden', routes: ['app_kundenliste', 'app_kundendetail', 'app_onboarding', 'app_onboarding_zusammenfassung', 'app_onboarding_fortschritt', 'app_offboarding', 'app_offboarding_fortschritt'], children: [
+        {label: 'Kundenliste', route: 'app_kundenliste', mitKunden: true},
+        {label: 'Nutzungsübersicht'},
+        {label: 'Sophos Lizenz-Usage'},
+        {label: 'Veeam Lizenzen'},
+        {label: 'Veeam Usage'},
+        {label: 'Ingram Lizenz-Usage'},
+    ]},
+    {label: 'Verträge'},
+    {label: 'NinjaOne Patchmanagement'},
+    {label: 'Datacenter KPIs'},
+    {section: 'System'},
+] %}
+
+{# Aktiv ist ein Eintrag, wenn die aktuelle Route seine eigene ist oder in seiner Liste "routes" steht #}
+{% macro navlink(item, aktuelleRoute) %}
+    {% set aktiv = item.aktiv ?? ((item.route ?? null) == aktuelleRoute or aktuelleRoute in (item.routes ?? [])) %}
+    <a href="{{ item.route is defined ? path(item.route, item.params ?? {}) : '#' }}" class="nav-link{{ aktiv ? ' is-active' }}"{{ aktiv ? ' aria-current="page"' }}>{{ item.label }}</a>
+{% endmacro %}
+
+{% block body %}
+<div class="layout">
+    <aside class="sidebar">
+        <div class="brand">
+            <span class="brand-logo">MS</span>
+            <span class="brand-name">MSP Backoffice</span>
+            <span class="brand-env">PROD</span>
+        </div>
+        <nav class="nav">
+            {% for item in navigation %}
+                {% if item.section is defined %}
+                    <div class="nav-section">{{ item.section }}</div>
+                {% else %}
+                    {{ _self.navlink(item, app.current_route) }}
+                    {% if item.children is defined %}
+                        <div class="nav-sub">
+                            {% for child in item.children %}
+                                {{ _self.navlink(child, app.current_route) }}
+                                {# Unter der Kundenliste: je Kunde ein eingerückter Link, aktiv auf allen Seiten dieses Kunden #}
+                                {% if child.mitKunden ?? false %}
+                                    <div class="nav-sub nav-sub-kunden">
+                                        {% for k in kunden() %}
+                                            {{ _self.navlink({label: k.name, route: 'app_kundendetail', params: {kundennr: k.kundennr}, aktiv: (app.current_route_parameters.kundennr ?? null) == k.kundennr}, app.current_route) }}
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                {% endif %}
+            {% endfor %}
+        </nav>
+    </aside>
+
+    <div class="main">
+        <header class="topbar">
+            <div class="crumbs">{% block crumbs %}Kunden <span class="sep">/</span> <strong>{{ kunde is defined ? kunde.name : 'Kundenliste' }}</strong>{% endblock %}</div>
+            <label class="search">
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="2"/></svg>
+                <input type="search" placeholder="Globale Suche über Entitäten">
+                <kbd>Strg K</kbd>
+            </label>
+            <div class="theme-switch" data-controller="theme">
+                <button type="button" data-action="theme#set" data-theme-value-param="light" data-theme-target="button">☀ Hell</button>
+                <button type="button" data-action="theme#set" data-theme-value-param="dark" data-theme-target="button">☾ Dunkel</button>
+                <button type="button" data-action="theme#set" data-theme-value-param="system" data-theme-target="button">▭ System</button>
+            </div>
+            <button type="button" class="icon-btn" aria-label="Benachrichtigungen">
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+            </button>
+            <span class="avatar">JE</span>
+            <button type="button" class="btn">Abmelden</button>
+        </header>
+
+        <main class="content">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</div>
+{% endblock %}

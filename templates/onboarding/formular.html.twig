@@ -1,0 +1,94 @@
+{% extends 'layout.html.twig' %}
+
+{% block title %}Veeam Onboarding – {{ kunde.name }}{% endblock %}
+
+{% macro zeile(feld) %}
+    <div class="form-row{{ feld.vars.valid ? '' : ' has-error' }}">
+        {{ form_label(feld) }}
+        {{ form_widget(feld) }}
+        {{ form_help(feld) }}
+        {{ form_errors(feld) }}
+    </div>
+{% endmacro %}
+
+{% block content %}
+    <section class="page-head">
+        <div class="crumbs small">
+            Kunden <span class="sep">›</span>
+            <a href="{{ path('app_kundendetail', {kundennr: kunde.kundennr}) }}">{{ kunde.name }}</a> <span class="sep">›</span>
+            Veeam Onboarding
+        </div>
+        <h1>Veeam Onboarding</h1>
+        <p class="lead">Eingaben für das Onboarding von <strong>{{ kunde.name }}</strong> ins Veeam Cloud Backup.</p>
+    </section>
+
+    {{ form_start(form, {attr: {novalidate: 'novalidate', class: 'onboarding-form'}}) }}
+        <section class="form-card" data-controller="kuerzel">
+            <h2>Kunde</h2>
+            <div class="form-fields">
+                {{ _self.zeile(form.firma) }}
+                {{ _self.zeile(form.land) }}
+                {{ _self.zeile(form.kuerzel) }}
+            </div>
+        </section>
+
+        <section class="form-card">
+            <h2>Hetzner Storage Box</h2>
+            <div class="form-fields">
+                {{ _self.zeile(form.boxGroesse) }}
+            </div>
+        </section>
+
+        <section class="form-card" data-controller="punkte" data-punkte-editionen-value="{{ editionen|json_encode }}">
+            <h2>Lizenz und Workloads</h2>
+            <div class="form-fields">
+                {{ _self.zeile(form.edition) }}
+                <div class="form-grid-3">
+                    {{ _self.zeile(form.anzahlVm) }}
+                    {{ _self.zeile(form.anzahlServer) }}
+                    {{ _self.zeile(form.anzahlWorkstation) }}
+                </div>
+            </div>
+
+            <div class="table-wrap">
+                <table class="punkte">
+                    <thead>
+                        <tr><th>Typ</th><th>Anzahl</th><th>Punkte pro Instanz</th><th>Punkte</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for typ, label in typen %}
+                            <tr>
+                                <td>{{ label }}{% if typ in unbestaetigt %} <span class="badge-warn" title="Punktwert angenommen, nicht bestätigt">unbestätigt</span>{% endif %}</td>
+                                <td data-punkte-target="anzahlAnzeige" data-typ="{{ typ }}">0</td>
+                                <td data-punkte-target="proInstanz" data-typ="{{ typ }}">–</td>
+                                <td data-punkte-target="summe" data-typ="{{ typ }}">–</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr><td>Total (<span data-punkte-target="workloads">0</span> Geräte)</td><td></td><td></td><td data-punkte-target="total">–</td></tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <details class="ref">
+                <summary>Punktetabelle anzeigen</summary>
+                <div class="table-wrap">
+                    <table class="punkte">
+                        <thead><tr><th>Edition</th>{% for label in typen %}<th>{{ label }}</th>{% endfor %}</tr></thead>
+                        <tbody>
+                            {% for name, punkte in editionen %}
+                                <tr><td>{{ name }}</td>{% for typ, label in typen %}<td>{{ punkte[typ] }}</td>{% endfor %}</tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        </section>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Eingaben prüfen</button>
+            <a href="{{ path('app_kundendetail', {kundennr: kunde.kundennr}) }}" class="btn">Abbrechen</a>
+        </div>
+    {{ form_end(form) }}
+{% endblock %}

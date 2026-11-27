@@ -1,0 +1,39 @@
+{% extends 'layout.html.twig' %}
+
+{% block title %}Veeam Offboarding – Fortschritt{% endblock %}
+
+{% block javascripts %}
+    {{ parent() }}
+    <meta name="turbo-cache-control" content="no-cache">
+{% endblock %}
+
+{% block content %}
+    <section class="page-head">
+        <div class="crumbs small">
+            Kunden <span class="sep">›</span>
+            <a href="{{ path('app_kundendetail', {kundennr: kunde.kundennr}) }}">{{ kunde.name }}</a> <span class="sep">›</span>
+            Veeam Offboarding
+        </div>
+        <h1>Veeam Cloud Backup wird entfernt</h1>
+        <p class="lead">Die Schritte laufen in umgekehrter Reihenfolge zum Anlegen. Bitte die Seite offen lassen, bis alle Schritte durchgelaufen sind.</p>
+    </section>
+
+    <div data-controller="ablauf"
+         data-ablauf-url-value="{{ path('app_offboarding_schritt', {kundennr: kunde.kundennr, schritt: '__SCHRITT__'}) }}"
+         data-ablauf-token-value="{{ csrf_token(tokenId) }}"
+         data-ablauf-mindauer-value="1000"
+         class="ablauf">
+        <section class="form-card">
+            <h2>Fortschritt</h2>
+            {{ include('onboarding/_schritte.html.twig') }}
+
+            <div class="ablauf-ende" data-ablauf-target="ende" hidden>
+                <div class="flash" data-ablauf-target="meldung"></div>
+                <div class="form-actions">
+                    <a href="{{ path('app_kundendetail', {kundennr: kunde.kundennr}) }}" class="btn btn-primary" data-ablauf-target="ok" hidden>OK</a>
+                    <a href="{{ path('app_kundendetail', {kundennr: kunde.kundennr}) }}" class="btn" data-ablauf-target="zurueck" hidden>Zurück zur Kundenseite</a>
+                </div>
+            </div>
+        </section>
+    </div>
+{% endblock %}

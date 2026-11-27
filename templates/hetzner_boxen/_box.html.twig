@@ -1,0 +1,26 @@
+{% import 'hetzner_boxen/_macros.html.twig' as m %}
+{# Eine Storage Box als Karte; erwartet die Variable "box" (aus BoxAnsicht) #}
+<li class="box-karte">
+    <div class="box-kopf">
+        <div>
+            <h2>{{ box.name }}</h2>
+            <div class="box-meta">{{ box.typ }} · {{ box.standort }} · {{ box.server }} · Benutzer {{ box.benutzer }}</div>
+        </div>
+        <span class="{{ box.status == 'active' ? 'badge-ok' : 'box-status-warn' }}">{{ box.status == 'active' ? 'Aktiv' : box.status }}</span>
+    </div>
+
+    <div class="box-balken stufe-{{ box.stufe }}" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ box.prozent|round(1) }}" aria-label="Belegung {{ box.name }}">
+        <div class="box-balken-fuellung" style="width: {{ box.prozent > 0 ? max(box.prozent, 0.5) : 0 }}%"></div>
+    </div>
+    <div class="box-zahlen">
+        <span><strong>{{ m.groesse(box.belegt) }}</strong> von {{ m.groesse(box.kapazitaet) }} belegt</span>
+        <span><strong>{{ box.prozent|number_format(1, ',') }} %</strong></span>
+    </div>
+    <div class="box-detail">Daten {{ m.groesse(box.daten) }} · Snapshots {{ m.groesse(box.snapshots) }}</div>
+
+    <ul class="box-zugriffe" aria-label="Zugriffsarten">
+        {% for label, aktiv in box.zugriffe %}
+            <li class="zugriff {{ aktiv ? 'zugriff-an' : 'zugriff-aus' }}" title="{{ label }}: {{ aktiv ? 'aktiv' : 'aus' }}">{{ aktiv ? '✓' : '–' }} {{ label }}</li>
+        {% endfor %}
+    </ul>
+</li>

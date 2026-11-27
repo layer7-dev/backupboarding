@@ -1,0 +1,36 @@
+{% import 'hetzner_boxen/_macros.html.twig' as m %}
+{# Kompakte, aufklappbare Zeile für die Box-Übersicht; erwartet "box" (aus BoxAnsicht) #}
+{% set kunde = box.labels.kundennr is defined ? kunden()[box.labels.kundennr] ?? null : null %}
+<li>
+    <details class="box-zeile">
+        <summary>
+            <span class="box-pfeil" aria-hidden="true">›</span>
+            <span class="box-status-punkt {{ box.status == 'active' ? 'is-ok' : 'is-warn' }}" title="{{ box.status == 'active' ? 'Aktiv' : box.status }}"></span>
+            <span class="box-zeile-name">{{ box.name }}</span>
+            <span class="box-zeile-typ">{{ box.typ }}</span>
+            <span class="box-balken box-balken-klein stufe-{{ box.stufe }}" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ box.prozent|round(1) }}" aria-label="Belegung {{ box.name }}">
+                <span class="box-balken-fuellung" style="width: {{ box.prozent > 0 ? max(box.prozent, 1) : 0 }}%"></span>
+            </span>
+            <span class="box-zeile-prozent">{{ box.prozent|number_format(0, ',') }} %</span>
+        </summary>
+
+        <dl class="box-details">
+            <dt>Status</dt><dd>{{ box.status == 'active' ? 'Aktiv' : box.status }}</dd>
+            <dt>Dateneingang</dt><dd>{{ m.dateneingang(box.dateneingang) }}{% if box.dateneingang.tenant ?? null %} <span class="eingang-tenant">· Tenant {{ box.dateneingang.tenant }}</span>{% endif %}</dd>
+            <dt>Belegung</dt><dd>{{ m.groesse(box.belegt) }} von {{ m.groesse(box.kapazitaet) }} ({{ box.prozent|number_format(1, ',') }} %) · Daten {{ m.groesse(box.daten) }} · Snapshots {{ m.groesse(box.snapshots) }}</dd>
+            <dt>Server</dt><dd>{{ box.server }}</dd>
+            <dt>Benutzer</dt><dd>{{ box.benutzer }}</dd>
+            <dt>Standort</dt><dd>{{ box.standort }}</dd>
+            {% if box.erstellt %}<dt>Angelegt</dt><dd>{{ box.erstellt|date('d.m.Y H:i', 'Europe/Zurich') }}</dd>{% endif %}
+            {% if kunde %}<dt>Kunde</dt><dd><a href="{{ path('app_kundendetail', {kundennr: kunde.kundennr}) }}">{{ kunde.name }}</a></dd>{% endif %}
+            <dt>Zugriff</dt>
+            <dd>
+                <ul class="box-zugriffe" aria-label="Zugriffsarten">
+                    {% for label, aktiv in box.zugriffe %}
+                        <li class="zugriff {{ aktiv ? 'zugriff-an' : 'zugriff-aus' }}" title="{{ label }}: {{ aktiv ? 'aktiv' : 'aus' }}">{{ aktiv ? '✓' : '–' }} {{ label }}</li>
+                    {% endfor %}
+                </ul>
+            </dd>
+        </dl>
+    </details>
+</li>

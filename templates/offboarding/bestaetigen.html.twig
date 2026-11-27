@@ -1,0 +1,35 @@
+{% extends 'layout.html.twig' %}
+
+{% block title %}Veeam Offboarding – Bestätigen{% endblock %}
+
+{% block content %}
+    <section class="page-head">
+        <div class="crumbs small">
+            Kunden <span class="sep">›</span>
+            <a href="{{ path('app_kundendetail', {kundennr: kunde.kundennr}) }}">{{ kunde.name }}</a> <span class="sep">›</span>
+            Veeam Offboarding
+        </div>
+        <h1>Offboarding bestätigen</h1>
+        <p class="lead">Das Offboarding entfernt das Veeam Cloud Backup von <strong>{{ kunde.name }}</strong> und <strong>löscht die Storage Box endgültig</strong> samt allen Backup-Daten. Das lässt sich nicht rückgängig machen.</p>
+    </section>
+
+    <ul class="box-liste">
+        {{ include('hetzner_boxen/_box.html.twig') }}
+    </ul>
+
+    <section class="form-card gefahr">
+        <h2>Box-Namen zur Bestätigung eingeben</h2>
+        {% if fehler %}<div class="flash flash-error">{{ fehler }}</div>{% endif %}
+        <form method="post" action="{{ path('app_offboarding', {kundennr: kunde.kundennr}) }}" class="form-fields" data-turbo="false">
+            <input type="hidden" name="_token" value="{{ csrf_token(tokenId) }}">
+            <div class="form-row">
+                <label for="box_name">Bitte <strong>{{ box.name }}</strong> eintippen</label>
+                <input type="text" id="box_name" name="box_name" value="{{ eingabe }}" autocomplete="off" spellcheck="false" required autofocus>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-danger">Offboarding starten und Box löschen</button>
+                <a href="{{ path('app_kundendetail', {kundennr: kunde.kundennr}) }}" class="btn">Abbrechen</a>
+            </div>
+        </form>
+    </section>
+{% endblock %}

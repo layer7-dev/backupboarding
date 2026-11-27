@@ -1,0 +1,46 @@
+{% extends 'layout.html.twig' %}
+
+{% block title %}Hetzner Boxen{% endblock %}
+
+{% block crumbs %}Infrastruktur <span class="sep">/</span> <strong>Hetzner Boxen</strong>{% endblock %}
+
+{% import 'hetzner_boxen/_macros.html.twig' as m %}
+
+{% block content %}
+    <section class="page-head">
+        <h1>Hetzner Boxen</h1>
+    </section>
+
+    {% if fehler %}
+        <div class="flash flash-error">Die Boxen konnten nicht geladen werden: {{ fehler }}</div>
+    {% elseif boxen is empty %}
+        <p class="lead">Im Projekt gibt es keine Storage Boxes.</p>
+    {% else %}
+        {% set k = kennzahlen %}
+        <section class="kpis" aria-label="Übersicht">
+            <div class="kpi">
+                <div class="kpi-wert">{{ k.anzahl }}</div>
+                <div class="kpi-label">{{ k.anzahl == 1 ? 'Box' : 'Boxen' }}</div>
+            </div>
+            <div class="kpi">
+                <div class="kpi-wert">{{ (k.kapazitaet / 1024 ** 4)|round(0, 'floor') }} TB</div>
+                <div class="kpi-label">Kapazität</div>
+            </div>
+            <div class="kpi">
+                <div class="kpi-wert">{{ k.prozent|round }} %</div>
+                <div class="kpi-label">belegt</div>
+                <div class="box-balken box-balken-klein kpi-balken stufe-{{ k.stufe }}"><span class="box-balken-fuellung" style="width: {{ k.prozent > 0 ? max(k.prozent, 1) : 0 }}%"></span></div>
+            </div>
+            <div class="kpi {{ k.auffaellig > 0 ? 'kpi-warn' : 'kpi-ok' }}">
+                <div class="kpi-wert">{{ k.auffaellig > 0 ? k.auffaellig : '✓' }}</div>
+                <div class="kpi-label">{{ k.auffaellig > 0 ? (k.auffaellig == 1 ? 'Box braucht' : 'Boxen brauchen') ~ ' Aufmerksamkeit' : 'Alles in Ordnung' }}</div>
+            </div>
+        </section>
+
+        <ul class="box-liste-kompakt">
+            {% for box in boxen %}
+                {{ include('hetzner_boxen/_box_kompakt.html.twig') }}
+            {% endfor %}
+        </ul>
+    {% endif %}
+{% endblock %}

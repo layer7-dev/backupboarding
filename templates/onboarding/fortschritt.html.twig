@@ -1,0 +1,52 @@
+{% extends 'layout.html.twig' %}
+
+{% block title %}Veeam Onboarding – Fortschritt{% endblock %}
+
+{% block javascripts %}
+    {{ parent() }}
+    {# Turbo soll diese Seite nicht aus dem Cache zeigen, sonst startet der Ablauf mit veraltetem Stand #}
+    <meta name="turbo-cache-control" content="no-cache">
+{% endblock %}
+
+{% block content %}
+    <section class="page-head">
+        <div class="crumbs small">
+            Kunden <span class="sep">›</span>
+            <a href="{{ path('app_kundendetail', {kundennr: kunde.kundennr}) }}">{{ kunde.name }}</a> <span class="sep">›</span>
+            Veeam Onboarding
+        </div>
+        <h1>Veeam Cloud Backup wird angelegt</h1>
+        <p class="lead">Die Schritte laufen nacheinander von oben nach unten. Bitte die Seite offen lassen, bis alle Schritte durchgelaufen sind.</p>
+    </section>
+
+    <div data-controller="ablauf"
+         data-ablauf-url-value="{{ path('app_onboarding_schritt', {kundennr: kunde.kundennr, schritt: '__SCHRITT__'}) }}"
+         data-ablauf-token-value="{{ csrf_token(tokenId) }}"
+         data-ablauf-mindauer-value="1000"
+         class="ablauf">
+
+        <section class="form-card">
+            <h2>Fortschritt</h2>
+            {{ include('onboarding/_schritte.html.twig') }}
+
+            <div class="ablauf-ende" data-ablauf-target="ende" hidden>
+                <div class="flash" data-ablauf-target="meldung"></div>
+                <div class="form-actions">
+                    <a href="{{ path('app_kundendetail', {kundennr: kunde.kundennr}) }}" class="btn btn-primary" data-ablauf-target="ok" hidden>OK</a>
+                    <a href="{{ path('app_onboarding_zusammenfassung', {kundennr: kunde.kundennr}) }}" class="btn" data-ablauf-target="zurueck" hidden>Zurück zur Zusammenfassung</a>
+                </div>
+            </div>
+        </section>
+
+        <section class="form-card zugang" data-ablauf-target="zugang" hidden>
+            <h2>Zugangsdaten Storage Box <span data-feld="box"></span></h2>
+            <p class="flash flash-warn">Das Passwort wird nur jetzt angezeigt. Bitte sofort in KeePass übernehmen. Es steht zusätzlich in der Box-Liste (Boxen.txt).</p>
+            <dl class="summary">
+                <dt>Server</dt><dd data-feld="server"></dd>
+                <dt>Benutzer</dt><dd data-feld="benutzer"></dd>
+                <dt>Passwort</dt><dd><code data-feld="passwort"></code></dd>
+                <dt>SMB-Share</dt><dd><code data-feld="share"></code></dd>
+            </dl>
+        </section>
+    </div>
+{% endblock %}

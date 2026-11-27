@@ -62,7 +62,7 @@ final class VspcClient
      *  - Company mit gleichem Namen
      *  - Cloud-Connect-Tenant mit Namen = Kürzel (so heissen die Tenants bisher)
      *  - Portal-Benutzer mit Namen = Kürzel (Company-Login)
-     *  - Pulse-Tenant mit gleichem Namen
+     *  - Pulse-Company mit gleichem Namen
      *
      * @return list<string> gefundene Konflikte (leer = frei)
      */
@@ -89,7 +89,7 @@ final class VspcClient
         }
         foreach ($this->alle('pulse/tenants') as $p) {
             if (mb_strtolower(trim($p['name'])) === $firma) {
-                $konflikte[] = 'Pulse-Tenant „'.$p['name'].'“';
+                $konflikte[] = 'Pulse-Company „'.$p['name'].'“';
             }
         }
 
@@ -128,6 +128,40 @@ final class VspcClient
         }
 
         return false;
+    }
+
+    /** Der eine Pulse-Vertrag (Rental); bei mehreren lieber abbrechen als raten */
+    public function pulseVertrag(): array
+    {
+        $vertraege = $this->alle('pulse/contracts');
+        if (1 !== count($vertraege)) {
+            throw new VspcException(sprintf('Pulse: %d Verträge gefunden, erwartet genau einer.', count($vertraege)));
+        }
+
+        return $vertraege[0];
+    }
+
+    /** Ein Pulse-Produkt mit seinen Workloads (Punkte je Instanz = multiplier) */
+    public function pulseProdukt(string $productId): array
+    {
+        foreach ($this->alle('pulse/products') as $produkt) {
+            if ($produkt['productId'] === $productId) {
+                return $produkt;
+            }
+        }
+        throw new VspcException(sprintf('Pulse: Produkt %s nicht gefunden.', $productId));
+    }
+
+    /** Die Pulse-Company, auf die eine Company gemappt ist, oder null */
+    public function pulseTenantDerCompany(string $companyUid): ?array
+    {
+        foreach ($this->alle('pulse/tenants') as $t) {
+            if (($t['mappedMasterOrganizationUid'] ?? null) === $companyUid || in_array($companyUid, $t['mergedOrganizationUids'] ?? [], true)) {
+                return $t;
+            }
+        }
+
+        return null;
     }
 
     /** Alle Einträge einer Liste, folgt der Paginierung (limit/offset) */

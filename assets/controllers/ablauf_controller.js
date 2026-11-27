@@ -67,7 +67,7 @@ export default class extends Controller {
             status.replaceChildren(
                 badge('step-done', '✓', 'erledigt'),
                 ...(demo ? [badge('step-demo', 'Demo')] : []),
-                ...(probe ? [badge('step-probe', 'Probe', 'Nichts gesendet – VBR_SCHREIBEN=0')] : []),
+                ...(probe ? [badge('step-probe', 'Probe', 'Nichts gesendet – Schreibschalter ist aus')] : []),
             );
         } else if (zustand === 'fehler') {
             status.replaceChildren(badge('step-error', 'Fehler'));

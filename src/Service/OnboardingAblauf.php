@@ -19,7 +19,7 @@ use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientExcep
  * Echt umgesetzt: Hetzner (Vorabprüfung des Namens und Anlegen der Storage Box) und VBR
  * (Credential + SMB-Repository; mit VBR_SCHREIBEN=0 nur als Probe, siehe VbrEinbindung).
  * VSPC: Company, Tenant und Backup-Ressource (mit VSPC_SCHREIBEN=0 nur als Probe, siehe VspcEinbindung).
- * Pulse läuft als Demo: meldet Erfolg, ohne etwas anzulegen.
+ * Pulse: Tenant anlegen/mappen, Lizenz erstellen und zuweisen (mit PULSE_SCHREIBEN=0 nur als Probe, siehe PulseEinbindung).
  *
  * Der Fortschritt liegt in der Session (ohne Passwörter), damit ein Schritt nie doppelt läuft.
  */
@@ -44,6 +44,7 @@ final class OnboardingAblauf
         private readonly VbrEinbindung $vbr,
         private readonly VspcClient $vspc,
         private readonly VspcEinbindung $vspcEinbindung,
+        private readonly PulseEinbindung $pulse,
     ) {
     }
 
@@ -59,7 +60,7 @@ final class OnboardingAblauf
             'cloudconnect' => 'Box als SMB-Repository in VBR einbinden',
             'vspc_company' => 'VSPC: Company und Cloud-Connect-Tenant anlegen (Login <strong>'.htmlspecialchars(VspcEinbindung::login($daten)).'</strong>, gleiches Passwort)',
             'vspc_tenant' => 'VSPC: Box dem Tenant als Backup-Ressource zuweisen (Kontingent = Box-Grösse)',
-            'pulse' => 'Pulse: Company anlegen und mappen, Key erstellen und zuweisen',
+            'pulse' => 'Pulse: Company in VCSP Pulse anlegen und mappen, Lizenz ('.htmlspecialchars((string) $daten->edition).', '.$daten->punkteTotal().' Punkte) erstellen und zuweisen',
             'zugangsdaten' => 'Zugangsdaten am Bildschirm anzeigen (für KeePass)',
         ];
     }
@@ -129,6 +130,7 @@ final class OnboardingAblauf
                 $gespeichert['hetzner'] + ['vbr_repository' => $gespeichert['cloudconnect']['id'] ?? null],
                 $gespeichert['vspc_company'],
             ),
+            'pulse' => $this->pulse->richteEin($gespeichert['hetzner'], $gespeichert['vspc_company'], $daten),
             'zugangsdaten' => ['zustand' => 'erledigt', 'info' => 'Zugangsdaten angezeigt und in Boxen.txt protokolliert'],
             default => ['zustand' => 'erledigt', 'demo' => true, 'info' => 'Es wurde nichts angelegt'],
         };

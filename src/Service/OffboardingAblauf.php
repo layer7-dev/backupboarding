@@ -14,7 +14,8 @@ use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpClientExcep
  * Echt umgesetzt: Entfernen aus VBR (nur von dieser App angelegte Objekte; mit VBR_SCHREIBEN=0
  * nur als Probe, siehe VbrEinbindung), Löschen der Hetzner Storage Box und die Abschlussprüfung.
  * VSPC: Tenant und Company entfernen (nur von dieser App angelegte; mit VSPC_SCHREIBEN=0 als Probe).
- * Pulse läuft als Demo.
+ * Pulse: eigene Lizenz entziehen und löschen (mit PULSE_SCHREIBEN=0 als Probe); die Pulse-Company
+ * kann die API nicht löschen – dazu ein Hinweis, auch in der Abschlussprüfung.
  *
  * Gelöscht wird nur, wenn vorher der Box-Name bestätigt wurde (Freigabe in der Session)
  * und die Box per Label zu diesem Kunden gehört.
@@ -39,6 +40,7 @@ final class OffboardingAblauf
         private readonly BoxProtokoll $protokoll,
         private readonly VbrEinbindung $vbr,
         private readonly VspcEinbindung $vspc,
+        private readonly PulseEinbindung $pulse,
     ) {
     }
 
@@ -66,7 +68,7 @@ final class OffboardingAblauf
         $name = htmlspecialchars($freigabe['name']);
 
         return [
-            'pulse' => 'Pulse: Key entziehen und Company entfernen',
+            'pulse' => 'Pulse: Lizenz entziehen und löschen (nur wenn von dieser App angelegt); die Pulse-Company danach von Hand im Pulse-Portal löschen',
             'vspc_tenant' => 'Cloud-Connect-Tenant in der VSPC entfernen (nur wenn von dieser App angelegt; Backup-Dateien bleiben bis zum Löschen der Box)',
             'vspc_company' => 'Company in der VSPC entfernen (nur wenn von dieser App angelegt und ohne Tenant)',
             'cloudconnect' => "Repository <strong>$name</strong> und sein Credential aus VBR entfernen (nur wenn von dieser App angelegt)",
@@ -109,11 +111,12 @@ final class OffboardingAblauf
         }
 
         $ergebnis = match ($schritt) {
+            'pulse' => $this->pulse->entferne((int) $freigabe['id'], $kundennr),
             'vspc_tenant' => $this->vspc->entferneTenant((int) $freigabe['id'], $kundennr),
             'vspc_company' => $this->vspc->entferneCompany((int) $freigabe['id'], $kundennr),
             'cloudconnect' => $this->vbr->entferne((int) $freigabe['id'], $kundennr),
             'hetzner' => $this->loescheBox($freigabe, $kundennr, $firma),
-            'abschluss' => $this->pruefeGeloescht($freigabe),
+            'abschluss' => $this->pruefeGeloescht($freigabe, (string) ($gespeichert['pulse']['pulse_hinweis'] ?? '')),
             default => ['zustand' => 'erledigt', 'demo' => true, 'info' => 'Es wurde nichts entfernt'],
         };
 
@@ -157,7 +160,7 @@ final class OffboardingAblauf
         return $ergebnis;
     }
 
-    private function pruefeGeloescht(array $freigabe): array
+    private function pruefeGeloescht(array $freigabe, string $pulseHinweis = ''): array
     {
         try {
             $box = $this->storageBoxen->hole($freigabe['id']);
@@ -166,7 +169,7 @@ final class OffboardingAblauf
         }
 
         return null === $box
-            ? ['zustand' => 'erledigt', 'info' => 'Hetzner meldet die Box als nicht mehr vorhanden']
+            ? ['zustand' => 'erledigt', 'info' => 'Hetzner meldet die Box als nicht mehr vorhanden'] + ('' !== $pulseHinweis ? ['hinweis' => 'Noch offen:'.$pulseHinweis] : [])
             : ['zustand' => 'fehler', 'meldung' => sprintf('Die Box %s ist bei Hetzner noch vorhanden (Status: %s).', $box['name'], $box['status'] ?? '?')];
     }
 }

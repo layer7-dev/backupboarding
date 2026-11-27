@@ -40,6 +40,8 @@ final class KundenBackup
     public const LABEL_VBR_REPOSITORY = 'vbr_repository';
     public const LABEL_VSPC_COMPANY = 'vspc_company';
     public const LABEL_VSPC_TENANT = 'vspc_tenant';
+    public const LABEL_PULSE_TENANT = 'pulse_tenant';
+    public const LABEL_PULSE_LIZENZ = 'pulse_lizenz';
 
     /** Merkt sich an der Box die ID eines in VBR angelegten Objekts */
     public function merkeVbrId(int $boxId, string $label, string $vbrId): void

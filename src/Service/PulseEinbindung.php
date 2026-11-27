@@ -99,9 +99,14 @@ final class PulseEinbindung
         try {
             $spec = $this->lizenzSpec($daten, new \DateTimeImmutable('now', new \DateTimeZone('Europe/Zurich')));
             if (!$this->schreiber->darfPulseSchreiben() || !empty($vspc['probe']) || empty($vspc['company'])) {
+                $ungemappt = $this->vspc->ungemapptePulseCompany((string) $daten->firma);
+
                 return ['zustand' => 'erledigt', 'probe' => true, 'hinweis' => sprintf(
-                    'Probe – würde in Pulse abgleichen (Sync Now), die Company „%s“ anlegen (wie „Create Company → In VCSP Pulse“) und eine Lizenz zuweisen: %s, %s, %d Punkte, automatisches Reporting, Ablauf %s, Beschreibung „%s“',
-                    $daten->firma, $spec['productId'], self::workloadText($spec), $daten->punkteTotal(),
+                    'Probe – würde in Pulse abgleichen (Sync Now), %s und eine Lizenz zuweisen: %s, %s, %d Punkte, automatisches Reporting, Ablauf %s, Beschreibung „%s“',
+                    null !== $ungemappt
+                        ? sprintf('die vorhandene, ungemappte Pulse-Company „%s“ übernehmen und mappen', $ungemappt['name'])
+                        : sprintf('die Company „%s“ anlegen (wie „Create Company → In VCSP Pulse“)', $daten->firma),
+                    $spec['productId'], self::workloadText($spec), $daten->punkteTotal(),
                     substr($spec['expirationDate'], 0, 10), $spec['description'],
                 )];
             }
@@ -110,19 +115,26 @@ final class PulseEinbindung
             $labels = $this->storageBoxen->hole($boxId)['labels'] ?? [];
             $companyUid = $vspc['company'];
 
-            // 1. Pulse-Company (Name = Company-Name) anlegen und auf das Mapping warten
+            // 1. Pulse-Company: eine vorhandene, ungemappte gleichen Namens übernehmen, sonst neu anlegen;
+            //    danach auf das Mapping warten
             $tenantUid = $labels[KundenBackup::LABEL_PULSE_TENANT] ?? null;
             if (null === $tenantUid) {
                 if (null !== $vorhanden = $this->vspc->pulseTenantDerCompany($companyUid)) {
                     $tenantUid = $vorhanden['instanceUid'];
                 } else {
-                    if ([] !== $konflikte = $this->vspc->konflikte((string) $daten->kuerzel, (string) $daten->firma)) {
-                        $pulse = array_filter($konflikte, fn (string $k) => str_starts_with($k, 'Pulse'));
-                        if ([] !== $pulse) {
-                            return ['zustand' => 'fehler', 'meldung' => 'In Pulse gibt es inzwischen: '.implode(', ', $pulse).'. Es wurde nichts angelegt.'];
-                        }
+                    $pulseKonflikte = array_filter(
+                        $this->vspc->konflikte((string) $daten->kuerzel, (string) $daten->firma),
+                        fn (string $k) => str_starts_with($k, 'Pulse'),
+                    );
+                    if ([] !== $pulseKonflikte) {
+                        return ['zustand' => 'fehler', 'meldung' => 'In Pulse gibt es inzwischen: '.implode(', ', $pulseKonflikte).'. Es wurde nichts angelegt.'];
                     }
-                    $tenantUid = $this->legePulseCompanyAn($companyUid);
+                    $ungemappt = $this->vspc->ungemapptePulseCompany((string) $daten->firma);
+                    $tenantUid = $this->legePulseCompanyAn($companyUid, null !== $ungemappt);
+                    if (null !== $ungemappt && null !== $tenantUid && $tenantUid !== $ungemappt['instanceUid']) {
+                        return ['zustand' => 'fehler', 'meldung' => sprintf('Pulse: statt der vorhandenen Company „%s“ wurde %s gemappt. Bitte in der VSPC unter Pulse prüfen.', $ungemappt['name'], $tenantUid)];
+                    }
+                    $uebernommen = null !== $ungemappt;
                 }
                 if (null === $tenantUid) {
                     return ['zustand' => 'fehler', 'meldung' => 'Pulse-Company wurde angelegt, aber ohne ID gemeldet. Bitte in der VSPC unter Pulse prüfen.'];
@@ -150,7 +162,7 @@ final class PulseEinbindung
             return ['zustand' => 'fehler', 'meldung' => 'Pulse: '.$e->getMessage()];
         }
 
-        return ['zustand' => 'erledigt', 'info' => sprintf('Pulse-Company gemappt, Lizenz %s (%s, %d Punkte) zugewiesen', $spec['productId'], self::workloadText($spec), $daten->punkteTotal())];
+        return ['zustand' => 'erledigt', 'info' => sprintf((!empty($uebernommen) ? 'Vorhandene ' : '').'Pulse-Company gemappt, Lizenz %s (%s, %d Punkte) zugewiesen', $spec['productId'], self::workloadText($spec), $daten->punkteTotal())];
     }
 
     /** Offboarding: eigene Lizenz entziehen und löschen; zur Pulse-Company nur ein Hinweis */
@@ -194,13 +206,13 @@ final class PulseEinbindung
      * den Abgleich anstossen ("Sync Now"). Meldet die VSPC trotzdem 404 "Cannot find Company",
      * bis zu WARTEN_SEKUNDEN alle 15 Sekunden erneut versuchen.
      */
-    private function legePulseCompanyAn(string $companyUid): ?string
+    private function legePulseCompanyAn(string $companyUid, bool $vorhandeneUebernehmen): ?string
     {
         $this->schreiber->synchronisierePulse();
         $ende = time() + self::WARTEN_SEKUNDEN;
         while (true) {
             try {
-                return $this->schreiber->legePulseTenantAn($companyUid)['instanceUid'] ?? null;
+                return $this->schreiber->legePulseTenantAn($companyUid, $vorhandeneUebernehmen)['instanceUid'] ?? null;
             } catch (VspcException $e) {
                 if (!str_contains($e->getMessage(), '(404)') || time() >= $ende) {
                     throw $e;

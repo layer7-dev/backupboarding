@@ -268,3 +268,5 @@ details.ref summary { cursor: pointer; color: var(--muted); font-size: 14px; }
 .eingang-kritisch { color: #ef4444; }
 .eingang-unbekannt { color: var(--muted); font-weight: 400; }
 .eingang-tenant { color: var(--muted); }
+.job-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: .25rem; }
+.job-detail { color: var(--muted); font-size: .9em; }

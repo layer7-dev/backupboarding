@@ -5,6 +5,7 @@ namespace App\Controller;
 use App\Data\Kunden;
 use App\Hetzner\HetznerException;
 use App\Service\KundenBackup;
+use App\Vspc\BackupJobs;
 use App\Vspc\Dateneingang;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Response;
@@ -20,7 +21,7 @@ final class KundendetailController extends AbstractController
     }
 
     #[Route('/kunden/{kundennr}', name: 'app_kundendetail', requirements: ['kundennr' => '\d+'])]
-    public function index(string $kundennr, KundenBackup $kundenBackup, Dateneingang $dateneingang): Response
+    public function index(string $kundennr, KundenBackup $kundenBackup, Dateneingang $dateneingang, BackupJobs $backupJobs): Response
     {
         $kunde = Kunden::finde($kundennr) ?? throw $this->createNotFoundException('Unbekannter Kunde.');
 
@@ -30,7 +31,7 @@ final class KundendetailController extends AbstractController
         try {
             $backup = $kundenBackup->finde($kunde['kundennr']);
             if (null !== $backup) {
-                $backup = $dateneingang->ergaenzeEine($backup);
+                $backup = $backupJobs->ergaenzeEine($dateneingang->ergaenzeEine($backup));
             }
         } catch (HetznerException|HttpClientException $e) {
             $backupFehler = $e->getMessage();

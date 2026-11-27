@@ -23,3 +23,25 @@
         </span>
     {%- endif -%}
 {% endmacro %}
+
+{# Status der Backup-Jobs beim Kunden, die auf die Box sichern; erwartet box.jobs (siehe App\Vspc\BackupJobs) #}
+{% macro jobs(jobs) %}
+    {%- set text = {ok: 'Erfolgreich', warn: 'Warnung', kritisch: 'Fehlgeschlagen', laeuft: 'läuft', unbekannt: 'noch kein Ergebnis'} -%}
+    {%- if jobs is null -%}
+        <span class="eingang eingang-unbekannt" title="VSPC nicht erreichbar">unbekannt</span>
+    {%- elseif jobs is empty -%}
+        <span class="eingang eingang-unbekannt" title="Kein Job eines an die VSPC angebundenen Kunden-VBR sichert auf diese Box">keine Jobs bekannt</span>
+    {%- else -%}
+        <ul class="job-liste">
+        {%- for j in jobs -%}
+            <li>
+                <span class="eingang eingang-{{ j.stufe == 'laeuft' ? 'unbekannt' : j.stufe }}">{{ text[j.stufe] }}</span>
+                {{ j.name }}
+                <span class="job-detail">· {{ j.letzterLauf ? 'zuletzt ' ~ j.letzterLauf|date('d.m.Y H:i', 'Europe/Zurich') : 'noch nicht gelaufen' }} · {{ j.server }}
+                {%- if not j.serverErreichbar %} · <span class="eingang eingang-warn" title="Die VSPC erreicht den VBR des Kunden nicht; der Status ist ggf. veraltet">VBR nicht erreichbar</span>{% endif -%}
+                </span>
+            </li>
+        {%- endfor -%}
+        </ul>
+    {%- endif -%}
+{% endmacro %}

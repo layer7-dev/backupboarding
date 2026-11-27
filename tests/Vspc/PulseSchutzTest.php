@@ -25,7 +25,8 @@ final class PulseSchutzTest extends TestCase
     {
         $antworten = function (string $methode, string $url) use ($lizenzText, $zugewiesen, $companyNotiz): MockResponse {
             $pfad = parse_url($url, \PHP_URL_PATH);
-            $this->gesendet[] = $methode.' '.$pfad;
+            $query = (string) parse_url($url, \PHP_URL_QUERY);
+            $this->gesendet[] = $methode.' '.$pfad.('GET' !== $methode && '' !== $query ? '?'.$query : '');
             $json = fn (array $d) => new MockResponse(json_encode(['data' => $d]));
 
             return match (true) {
@@ -100,6 +101,33 @@ final class PulseSchutzTest extends TestCase
             'POST /api/v3/pulse/licenses/'.self::LIZENZ.'/revoke',
             'DELETE /api/v3/pulse/licenses/'.self::LIZENZ,
         ], array_values(array_filter($this->gesendet, fn ($a) => !str_starts_with($a, 'GET'))));
+    }
+
+    public function testPulseCompanyNeuOderVorhandeneUebernehmen(): void
+    {
+        $vspc = $this->schreiber(true, true, '', null);
+        $vspc->legePulseTenantAn(self::COMPANY);
+        $vspc->legePulseTenantAn(self::COMPANY, true);
+        self::assertSame([
+            'POST /api/v3/pulse/tenants?companyUid='.self::COMPANY.'&rewriteExisting=false',
+            'POST /api/v3/pulse/tenants?companyUid='.self::COMPANY.'&rewriteExisting=true',
+        ], array_values(array_filter($this->gesendet, fn ($a) => !str_starts_with($a, 'GET'))));
+    }
+
+    public function testNurUngemapptePulseCompanyGleichenNamensWirdUebernommen(): void
+    {
+        $tenants = [
+            ['instanceUid' => 'a', 'name' => 'Fantasyroom', 'mappingStatus' => 'NotMapped'],
+            ['instanceUid' => 'b', 'name' => 'Unger & Co. KG', 'mappingStatus' => 'Mapped'],
+            ['instanceUid' => 'c', 'name' => 'Putrino', 'mappingStatus' => 'FailedToMap'],
+        ];
+        $client = new MockHttpClient(fn () => new MockResponse(json_encode(['data' => $tenants, 'meta' => ['pagingInfo' => ['total' => 3]]])), 'https://vspc.test/api/v3/');
+        $vspc = new \App\Vspc\VspcClient($client);
+
+        self::assertSame('a', $vspc->ungemapptePulseCompany(' fantasyroom ')['instanceUid']);
+        self::assertNull($vspc->ungemapptePulseCompany('Unger & Co. KG'));
+        self::assertNull($vspc->ungemapptePulseCompany('Putrino'));
+        self::assertNull($vspc->ungemapptePulseCompany('Fantasy'));
     }
 
     public function testAblaufdatumWieImPortal(): void

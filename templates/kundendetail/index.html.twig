@@ -72,6 +72,7 @@
                 <dt>Kürzel</dt><dd>{{ backup.labels.kuerzel ?? '–' }}</dd>
                 <dt>Lizenzpunkte</dt><dd>{{ backup.labels.punkte ?? '–' }}{% if backup.labels.anzahl_vm is defined %} <span class="punkte-detail">({{ backup.labels.anzahl_vm }} VM · {{ backup.labels.anzahl_server }} Server · {{ backup.labels.anzahl_workstation }} Workstation)</span>{% endif %}</dd>
                 <dt>Letzter Dateneingang</dt><dd>{% import 'hetzner_boxen/_macros.html.twig' as m %}{{ m.dateneingang(backup.dateneingang ?? null) }}</dd>
+                <dt>Backup-Jobs</dt><dd>{{ m.jobs(backup.jobs ?? null) }}</dd>
                 <dt>Angelegt</dt><dd>{{ backup.erstellt ? backup.erstellt|date('d.m.Y H:i', 'Europe/Zurich') : '–' }}</dd>
                 <dt>Cloud Connect · VSPC · Pulse</dt><dd>eingerichtet <span class="step-state step-demo">Demo</span></dd>
             </dl>

@@ -57,12 +57,45 @@ final class VspcClient
     }
 
     /**
+     * Backup-Jobs der Kunden-VBRs, die in die Cloud (auf eine STBX-Box) sichern, je Box-Name.
+     * Quelle: die VSPC kennt die Jobs aller an sie angebundenen Kunden-VBRs; Ziel steht in "destination"
+     * (z. B. "veeam.l7cloud.io\STBX-IMS-642614"). Der zentrale VBR liefert diese Stati nicht über die API.
+     *
+     * @return array<string, list<array{name: string, status: string, typ: string, letzterLauf: ?string, ende: ?string, server: string, serverStatus: string}>>
+     */
+    public function cloudJobsJeRepository(): array
+    {
+        $server = [];
+        foreach ($this->alle('infrastructure/backupServers') as $b) {
+            $server[$b['instanceUid']] = ['name' => $b['name'], 'status' => $b['status'] ?? 'Unknown'];
+        }
+
+        $ergebnis = [];
+        foreach ($this->alle('infrastructure/backupServers/jobs') as $j) {
+            if (!preg_match('/STBX-[A-Za-z0-9]+-\d+/', (string) ($j['destination'] ?? ''), $treffer)) {
+                continue;
+            }
+            $ergebnis[$treffer[0]][] = [
+                'name' => (string) $j['name'],
+                'status' => (string) ($j['status'] ?? 'None'),
+                'typ' => (string) ($j['type'] ?? ''),
+                'letzterLauf' => $j['lastRun'] ?? null,
+                'ende' => $j['lastEndTime'] ?? null,
+                'server' => $server[$j['backupServerUid']]['name'] ?? '?',
+                'serverStatus' => $server[$j['backupServerUid']]['status'] ?? 'Unknown',
+            ];
+        }
+
+        return $ergebnis;
+    }
+
+    /**
      * Nur lesend: gibt es zu Kürzel oder Firmenname schon etwas in VSPC/Cloud Connect/Pulse?
      * Geprüft werden (Gross-/Kleinschreibung egal):
      *  - Company mit gleichem Namen
      *  - Cloud-Connect-Tenant mit Namen = Kürzel (so heissen die Tenants bisher)
      *  - Portal-Benutzer mit Namen = Kürzel (Company-Login)
-     *  - Pulse-Company mit gleichem Namen
+     *  - Pulse-Company mit gleichem Namen, sofern sie schon gemappt ist (ungemappte wird übernommen)
      *
      * @return list<string> gefundene Konflikte (leer = frei)
      */
@@ -87,9 +120,10 @@ final class VspcClient
                 $konflikte[] = 'Portal-Benutzer „'.$u['userName'].'“ ('.$u['role'].')';
             }
         }
+        // Eine ungemappte Pulse-Company gleichen Namens ist kein Konflikt: sie wird übernommen
         foreach ($this->alle('pulse/tenants') as $p) {
-            if (mb_strtolower(trim($p['name'])) === $firma) {
-                $konflikte[] = 'Pulse-Company „'.$p['name'].'“';
+            if (mb_strtolower(trim($p['name'])) === $firma && 'NotMapped' !== ($p['mappingStatus'] ?? null)) {
+                $konflikte[] = 'Pulse-Company „'.$p['name'].'“ ('.($p['mappingStatus'] ?? '?').')';
             }
         }
 
@@ -150,6 +184,24 @@ final class VspcClient
             }
         }
         throw new VspcException(sprintf('Pulse: Produkt %s nicht gefunden.', $productId));
+    }
+
+    /**
+     * Ungemappte Pulse-Company mit genau diesem Namen (Gross-/Kleinschreibung egal), die beim Onboarding
+     * übernommen werden kann. Bei mehreren gleichnamigen lieber abbrechen als raten.
+     */
+    public function ungemapptePulseCompany(string $firma): ?array
+    {
+        $firma = mb_strtolower(trim($firma));
+        $treffer = array_values(array_filter(
+            $this->alle('pulse/tenants'),
+            fn (array $p) => mb_strtolower(trim($p['name'])) === $firma && 'NotMapped' === ($p['mappingStatus'] ?? null),
+        ));
+        if (count($treffer) > 1) {
+            throw new VspcException(sprintf('Pulse: %d ungemappte Companies „%s“ – bitte von Hand mappen.', count($treffer), $treffer[0]['name']));
+        }
+
+        return $treffer[0] ?? null;
     }
 
     /** Die Pulse-Company, auf die eine Company gemappt ist, oder null */

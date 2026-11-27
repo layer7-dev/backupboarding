@@ -146,13 +146,16 @@ final class VspcSchreiber
 
     // ---- Pulse schreiben ---------------------------------------------------------
 
-    /** Legt aus der (eigenen) Company eine Pulse-Company gleichen Namens an und mappt sie */
-    public function legePulseTenantAn(string $companyUid): array
+    /**
+     * Legt aus der (eigenen) Company eine Pulse-Company gleichen Namens an und mappt sie.
+     * Mit $vorhandeneUebernehmen wird stattdessen auf die vorhandene Pulse-Company gleichen Namens gemappt.
+     */
+    public function legePulseTenantAn(string $companyUid, bool $vorhandeneUebernehmen = false): array
     {
         $this->pruefeEigeneCompany($companyUid);
         $this->pruefePulseSchreiben(self::MARKIERUNG);
 
-        return $this->anfrage('POST', 'pulse/tenants', ['query' => ['companyUid' => $companyUid, 'rewriteExisting' => 'false']]);
+        return $this->anfrage('POST', 'pulse/tenants', ['query' => ['companyUid' => $companyUid, 'rewriteExisting' => $vorhandeneUebernehmen ? 'true' : 'false']]);
     }
 
     /** Stösst den Abgleich des Pulse-Plugins an (neue VSPC-Companies kennt es erst danach) */
